@@ -9,14 +9,14 @@ limit. Fixture messages live in fixtures/carriers/laposte_suivi/.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import httpx
 
+from app.config import REPO_ROOT
 from mock_services import asgi_app
 
-FIXTURE_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "carriers" / "laposte_suivi"
+FIXTURE_DIR = REPO_ROOT / "fixtures" / "carriers" / "laposte_suivi"
 PATH_PREFIX = "/suivi/v2/idships/"
 SAMPLES = {
     "1": "idships_in_transit.json",
