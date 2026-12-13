@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 import httpx
 
 from app.carriers.base import CarrierAdapter
@@ -14,6 +16,18 @@ from app.carriers.mondial_relay import MondialRelayAdapter
 from app.carriers.pickup_cache import PickupCache
 from app.carriers.ratelimit import TokenBucket
 from app.config import Settings
+
+_MOCK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def adapter_mode(base_url: str | None) -> str:
+    """Return ``mock`` when the adapter points at a local/mock host, else ``real``."""
+    if not base_url:
+        return "real"
+    host = (urlparse(base_url).hostname or "").lower()
+    if host in _MOCK_HOSTS or host.startswith("mock-"):
+        return "mock"
+    return "real"
 
 
 def build_registry(
@@ -52,5 +66,6 @@ def build_registry(
             adapter,
             limiter,
             pickup_cache=pickup_cache,
+            mode=adapter_mode(getattr(adapter, "base_url", None)),
         )
     return registry

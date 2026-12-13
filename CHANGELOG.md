@@ -7,6 +7,11 @@
 ### Added
 - 登录与角色（ADR 0005）：`POST /auth/login` 签发 HS256 JWT（标准库实现，不引入新依赖）、`GET /auth/me`；只读 `viewer` 与操作员 `operator`，写操作需要操作员；商户 API Key（`X-API-Key`）只能操作本商户；登录按 IP 限流；可选 CORS；生产环境仍用默认 JWT 密钥时拒绝启动。
 
+- 结构化 JSON 日志（`LOG_JSON`）与 `X-Request-ID` 中间件；每次快递调用记一条日志（渠道、操作、耗时、重试次数、结果、真/模拟）。
+- 容器化：`backend/Dockerfile`（后端与模拟服务共用镜像，启动时自动迁移）、`deploy/caddy/Dockerfile`（前端构建 + Caddy）、`deploy/Caddyfile`（同域托管、`/api` 反向代理）、`deploy/docker-compose.prod.yml`。
+- 每日演示数据重置：`scripts/reset_demo.py [--with-shipments]`，`DEMO_DAILY_RESET` 开启后每天 4 点（巴黎时间）执行。
+- CI 增加前端检查（类型、ESLint、构建、生成类型与契约一致）和镜像构建；按 tag 部署的流水线（默认关闭）。
+
 ### Changed
 - 手动关闭的告警不再因条件仍成立而被自动重新打开。
 

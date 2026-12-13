@@ -1,0 +1,28 @@
+{$SITE_ADDRESS} {
+	encode gzip
+
+	# Same rewrite as the Vite dev proxy: strip /api before proxying to FastAPI.
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Vite fingerprints asset names, so they can be cached forever.
+	handle /assets/* {
+		root * /srv
+		file_server
+		header Cache-Control "public, max-age=31536000, immutable"
+	}
+
+	# Single-page app: unknown paths fall back to index.html.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+}

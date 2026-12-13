@@ -1,10 +1,17 @@
+import os
 from decimal import Decimal
 from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+# In containers the repository layout differs; the Dockerfile sets REPO_ROOT=/app.
+_ENV_REPO_ROOT = os.environ.get("REPO_ROOT")
+REPO_ROOT = (
+    Path(_ENV_REPO_ROOT).resolve()
+    if _ENV_REPO_ROOT
+    else Path(__file__).resolve().parents[2]
+)
 
 DEFAULT_JWT_SECRET = "dev-only-change-me"
 
@@ -61,6 +68,15 @@ class Settings(BaseSettings):
     enable_scheduler: bool = False
     # Business days without a new event before the "stale" alert opens.
     tracking_stale_business_days: int = 3
+
+    # Structured logging. JSON is enabled in production (deploy/docker-compose.prod.yml).
+    log_level: str = "INFO"
+    log_json: bool = False
+
+    # Demo data reset: when enabled, truncate and reseed every day at this hour
+    # (Europe/Paris). Off by default; the production demo stack turns it on.
+    demo_daily_reset: bool = False
+    demo_reset_hour: int = Field(default=4, ge=0, le=23)
 
     # Authentication (ADR 0005): admin JWT login and merchant API keys.
     # Change the secret (long random string) in production.

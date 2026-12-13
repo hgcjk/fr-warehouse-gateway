@@ -1,0 +1,120 @@
+# Production-shaped stack: Caddy (HTTPS + frontend) -> API -> PostgreSQL/Redis/mocks.
+# Local trial from the repository root:
+#   SITE_ADDRESS=:80 docker compose -f deploy/docker-compose.prod.yml up --build
+# On a server: copy backend/.env.prod.example to backend/.env.prod, fill it in, and
+# set SITE_ADDRESS to the public domain (Caddy obtains the certificate automatically).
+name: storage_v1_prod
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    env_file:
+      - ../backend/.env.prod
+    environment:
+      POSTGRES_USER: warehouse
+      POSTGRES_DB: warehouse
+      TZ: Europe/Paris
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U warehouse -d warehouse"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  mock-colissimo:
+    image: ${API_IMAGE:-storage_v1-api:local}
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    command:
+      ["uvicorn", "mock_services.colissimo:app", "--host", "0.0.0.0", "--port", "8081"]
+    env_file:
+      - ../backend/.env.prod
+    restart: unless-stopped
+
+  mock-mondial-relay:
+    image: ${API_IMAGE:-storage_v1-api:local}
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    command:
+      ["uvicorn", "mock_services.mondial_relay:app", "--host", "0.0.0.0", "--port", "8082"]
+    env_file:
+      - ../backend/.env.prod
+    restart: unless-stopped
+
+  mock-laposte:
+    image: ${API_IMAGE:-storage_v1-api:local}
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    command:
+      ["uvicorn", "mock_services.laposte_suivi:app", "--host", "0.0.0.0", "--port", "8083"]
+    env_file:
+      - ../backend/.env.prod
+    restart: unless-stopped
+
+  api:
+    image: ${API_IMAGE:-storage_v1-api:local}
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    env_file:
+      - ../backend/.env.prod
+    environment:
+      APP_ENV: production
+      # Mock carriers are resolved by their compose service names on the private network.
+      COLISSIMO_BASE_URL: http://mock-colissimo:8081
+      MONDIAL_RELAY_BASE_URL: http://mock-mondial-relay:8082/Web_Services.asmx
+      LAPOSTE_SUIVI_BASE_URL: http://mock-laposte:8083
+      ENABLE_SCHEDULER: "true"
+      DEMO_DAILY_RESET: "true"
+      LOG_JSON: "true"
+      SEED_ON_START: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mock-colissimo:
+        condition: service_started
+      mock-mondial-relay:
+        condition: service_started
+      mock-laposte:
+        condition: service_started
+    restart: unless-stopped
+
+  caddy:
+    image: ${WEB_IMAGE:-storage_v1-web:local}
+    build:
+      context: ..
+      dockerfile: deploy/caddy/Dockerfile
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

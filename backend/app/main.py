@@ -11,6 +11,7 @@ from app.api.routes import alerts, auth, orders, pickup_points, quotes, shipment
 from app.carriers.laposte_suivi import LaPosteSuiviClient
 from app.config import check_production_secret, settings
 from app.core.errors import install_error_handlers
+from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import SessionLocal
 from app.jobs.scheduler import build_scheduler
 from app.tracking.alerts import AlertEvaluator
@@ -20,6 +21,7 @@ from app.tracking.poller import TrackingPoller
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Validate the auth config, then start the tracking poll when enabled."""
+    configure_logging(settings.log_level, settings.log_json)
     check_production_secret(settings)
     scheduler = None
     http_client = None
@@ -38,7 +40,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             SessionLocal,
             stale_business_days=settings.tracking_stale_business_days,
         )
-        scheduler = build_scheduler(poller, evaluator)
+        scheduler = build_scheduler(
+            poller,
+            evaluator,
+            demo_daily_reset=settings.demo_daily_reset,
+            demo_reset_hour=settings.demo_reset_hour,
+        )
         scheduler.start()
     try:
         yield
@@ -59,6 +66,8 @@ if _cors_origins:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+# Added last so it is the outermost middleware: every request gets an id and a log.
+app.add_middleware(RequestIdMiddleware)
 app.include_router(auth.router)
 app.include_router(quotes.router)
 app.include_router(orders.router)
