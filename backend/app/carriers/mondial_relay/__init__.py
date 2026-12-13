@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping
-from decimal import ROUND_CEILING
+from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
@@ -40,6 +40,15 @@ CREATION_ETIQUETTE_PARAMS = (
     "CRT_Valeur", "CRT_Devise", "Exp_Valeur", "Exp_Devise",
     "COL_Rel_Pays", "COL_Rel", "LIV_Rel_Pays", "LIV_Rel",
     "TAvisage", "TReprise", "Montage", "TRDV", "Assurance", "Instructions",
+)  # fmt: skip
+
+# Parameter order of WSI4_PointRelais_Recherche. The security key hashes the values
+# in this order, then the private key (same scheme as creation). Order is taken from
+# the v5.6 documentation and must be checked against the doc (see task T005).
+RECHERCHE_PARAMS = (
+    "Enseigne", "Pays", "NumPointRelais", "Ville", "CP", "Latitude", "Longitude",
+    "Taille", "Poids", "Action", "DelaiEnvoi", "RayonRecherche", "TypeActivite",
+    "NACE", "NombreResultats",
 )  # fmt: skip
 
 # Our service code -> ModeLiv ("24R": Point Relais, "HOM": home delivery).
@@ -98,6 +107,23 @@ def build_creation_params(request: LabelRequest, enseigne: str) -> dict[str, str
     return params
 
 
+def build_recherche_params(
+    postcode: str, country: str, limit: int, enseigne: str
+) -> dict[str, str]:
+    """Build WSI4_PointRelais_Recherche fields; v1 only searches by postcode."""
+    limit = min(max(limit, 1), 30)
+    params = dict.fromkeys(RECHERCHE_PARAMS, "")
+    params.update(
+        {
+            "Enseigne": enseigne,
+            "Pays": country,
+            "CP": postcode,
+            "NombreResultats": str(limit),
+        }
+    )
+    return params
+
+
 def soap_envelope(method: str, params: Mapping[str, str]) -> str:
     fields = "".join(f"<{k}>{escape(v)}</{k}>" for k, v in params.items())
     return (
@@ -108,8 +134,8 @@ def soap_envelope(method: str, params: Mapping[str, str]) -> str:
     )
 
 
-def parse_result(xml_text: str, method: str) -> dict[str, str]:
-    """Return the flat fields of ``<method>Result`` (STAT, ExpeditionNum, ...)."""
+def parse_result_element(xml_text: str, method: str) -> ET.Element:
+    """Return the ``<method>Result`` node, keeping nested nodes for pickup parsing."""
     try:
         root = ET.fromstring(xml_text)
     except ET.ParseError as exc:
@@ -117,7 +143,101 @@ def parse_result(xml_text: str, method: str) -> dict[str, str]:
     result = root.find(f".//{{{NS}}}{method}Result")
     if result is None:
         raise RetryableError("mondial_relay", f"no {method}Result in SOAP response")
+    return result
+
+
+def flat_fields(result: ET.Element) -> dict[str, str]:
+    """Return the direct text children of a result node (STAT, ExpeditionNum, ...)."""
     return {child.tag.split("}")[-1]: (child.text or "") for child in result}
+
+
+def parse_result(xml_text: str, method: str) -> dict[str, str]:
+    """Return the flat fields of ``<method>Result`` (STAT, ExpeditionNum, ...)."""
+    return flat_fields(parse_result_element(xml_text, method))
+
+
+DAY_FIELDS = (
+    ("Horaires_Lundi", "mon"),
+    ("Horaires_Mardi", "tue"),
+    ("Horaires_Mercredi", "wed"),
+    ("Horaires_Jeudi", "thu"),
+    ("Horaires_Vendredi", "fri"),
+    ("Horaires_Samedi", "sat"),
+    ("Horaires_Dimanche", "sun"),
+)
+
+
+def _local_name(node: ET.Element) -> str:
+    return node.tag.split("}")[-1]
+
+
+def _text(node: ET.Element | None) -> str:
+    return "" if node is None else (node.text or "").strip()
+
+
+def _decimal_or_none(value: str) -> Decimal | None:
+    """Parse the carrier's comma decimal (``41,9192``); an empty field means None."""
+    value = value.strip().replace(",", ".")
+    if not value:
+        return None
+    try:
+        return Decimal(value)
+    except InvalidOperation:
+        return None
+
+
+def _opening_hours(node: ET.Element) -> dict[str, str]:
+    """Turn pairs of ``0900``/``1200`` into ``09:00-12:00`` per weekday.
+
+    ``0000``/``0000`` means closed, so that day is left out of the mapping.
+    """
+    hours: dict[str, str] = {}
+    for tag, day in DAY_FIELDS:
+        day_node = node.find(f"{{{NS}}}{tag}")
+        if day_node is None:
+            day_node = next((child for child in node if _local_name(child) == tag), None)
+        if day_node is None:
+            continue
+        values = [_text(slot) for slot in day_node if _local_name(slot) == "string"]
+        slots: list[str] = []
+        for start, end in zip(values[::2], values[1::2], strict=False):
+            if start == end == "0000":
+                continue
+            if len(start) != 4 or len(end) != 4:
+                continue
+            slots.append(f"{start[:2]}:{start[2:]}-{end[:2]}:{end[2:]}")
+        if slots:
+            hours[day] = ", ".join(slots)
+    return hours
+
+
+def parse_points(fields_xml: ET.Element | str) -> list[PickupPoint]:
+    """Parse ``.../PointsRelais/PointRelais_Details`` into pickup points.
+
+    The argument is usually the ``WSI4_PointRelais_RechercheResult`` element; XML
+    text and any ancestor element are accepted too.
+    """
+    if isinstance(fields_xml, str):
+        fields_xml = parse_result_element(fields_xml, "WSI4_PointRelais_Recherche")
+    points: list[PickupPoint] = []
+    for node in fields_xml.iter():
+        if _local_name(node) != "PointRelais_Details":
+            continue
+        children = {_local_name(child): child for child in node}
+        points.append(
+            PickupPoint(
+                id=_text(children.get("Num")),
+                name=_text(children.get("LgAdr1")),
+                address=_text(children.get("LgAdr3")),
+                postcode=_text(children.get("CP")),
+                city=_text(children.get("Ville")),
+                country=_text(children.get("Pays")) or "FR",
+                latitude=_decimal_or_none(_text(children.get("Latitude"))),
+                longitude=_decimal_or_none(_text(children.get("Longitude"))),
+                opening_hours=_opening_hours(node),
+            )
+        )
+    return points
 
 
 def error_for_stat(stat: str) -> CarrierError | None:
@@ -142,7 +262,10 @@ class MondialRelayAdapter(CarrierAdapter):
         self.enseigne = enseigne
         self.private_key = private_key
 
-    def _call(self, method: str, params: dict[str, str], *, creates_label: bool) -> dict[str, str]:
+    def _call_node(
+        self, method: str, params: dict[str, str], *, creates_label: bool
+    ) -> ET.Element:
+        """POST one SOAP call and return its result node after checking ``STAT``."""
         http_request = self.client.build_request(
             "POST",
             self.base_url,
@@ -156,11 +279,14 @@ class MondialRelayAdapter(CarrierAdapter):
         response = send(self.code, self.client, http_request, creates_label=creates_label)
         if not response.is_success:
             raise classify_http_status(self.code, response, f"HTTP {response.status_code}")
-        fields = parse_result(response.text, method)
-        error = error_for_stat(fields.get("STAT", ""))
+        result = parse_result_element(response.text, method)
+        error = error_for_stat(flat_fields(result).get("STAT", ""))
         if error is not None:
             raise error
-        return fields
+        return result
+
+    def _call(self, method: str, params: dict[str, str], *, creates_label: bool) -> dict[str, str]:
+        return flat_fields(self._call_node(method, params, creates_label=creates_label))
 
     def create_label(self, request: LabelRequest) -> Label:
         params = build_creation_params(request, self.enseigne)
@@ -182,4 +308,9 @@ class MondialRelayAdapter(CarrierAdapter):
     def find_pickup_points(
         self, postcode: str, country: str = "FR", limit: int = 10
     ) -> list[PickupPoint]:
-        raise NotImplementedError("WSI4_PointRelais_Recherche with test credentials (week 2)")
+        params = build_recherche_params(postcode, country, limit, self.enseigne)
+        params["Security"] = security_key(params, RECHERCHE_PARAMS, self.private_key)
+        result = self._call_node(
+            "WSI4_PointRelais_Recherche", params, creates_label=False
+        )
+        return parse_points(result)

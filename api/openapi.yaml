@@ -163,6 +163,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /pickup-points:
+    get:
+      tags:
+      - pickup-points
+      summary: Find pickup points near a postcode
+      operationId: list_pickup_points_pickup_points_get
+      parameters:
+      - name: carrier
+        in: query
+        required: true
+        schema:
+          type: string
+          description: 渠道代码，如 mondial_relay
+          title: Carrier
+        description: 渠道代码，如 mondial_relay
+      - name: postcode
+        in: query
+        required: true
+        schema:
+          type: string
+          description: 邮编
+          title: Postcode
+        description: 邮编
+      - name: country
+        in: query
+        required: false
+        schema:
+          type: string
+          description: 国家代码
+          default: FR
+          title: Country
+        description: 国家代码
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 30
+          minimum: 1
+          description: 最多返回网点数
+          default: 10
+          title: Limit
+        description: 最多返回网点数
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PickupPointOut'
+                title: Response List Pickup Points Pickup Points Get
+        '400':
+          description: 请求不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /health:
     get:
       tags:
@@ -473,6 +550,53 @@ components:
       - page
       - page_size
       title: OrderPage
+    PickupPointOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        address:
+          type: string
+          title: Address
+        postcode:
+          type: string
+          title: Postcode
+        city:
+          type: string
+          title: City
+        country:
+          type: string
+          title: Country
+        latitude:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Longitude
+        opening_hours:
+          additionalProperties:
+            type: string
+          type: object
+          title: Opening Hours
+      type: object
+      required:
+      - id
+      - name
+      - address
+      - postcode
+      - city
+      - country
+      - latitude
+      - longitude
+      - opening_hours
+      title: PickupPointOut
     QuoteOut:
       properties:
         carrier:

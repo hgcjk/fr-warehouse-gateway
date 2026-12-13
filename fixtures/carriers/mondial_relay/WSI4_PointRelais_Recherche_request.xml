@@ -1,0 +1,23 @@
+<?xml version="1.0" ?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <WSI4_PointRelais_Recherche xmlns="http://www.mondialrelay.fr/webservice/">
+      <Enseigne>MOCKMR01</Enseigne>
+      <Pays>FR</Pays>
+      <NumPointRelais/>
+      <Ville/>
+      <CP>20000</CP>
+      <Latitude/>
+      <Longitude/>
+      <Taille/>
+      <Poids/>
+      <Action/>
+      <DelaiEnvoi/>
+      <RayonRecherche/>
+      <TypeActivite/>
+      <NACE/>
+      <NombreResultats>3</NombreResultats>
+      <Security>88D56DA80576BE930F9A573866FEFF2A</Security>
+    </WSI4_PointRelais_Recherche>
+  </soap:Body>
+</soap:Envelope>
