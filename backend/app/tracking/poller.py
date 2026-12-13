@@ -111,7 +111,7 @@ class TrackingPoller:
 
             checked += 1
             try:
-                result = self.client.track(tracking_number)
+                new_events += self.poll_one(shipment_id, now)
             except CarrierError as exc:
                 errors += 1
                 logger.warning(
@@ -121,11 +121,24 @@ class TrackingPoller:
                     exc,
                 )
                 self._mark_polled(shipment_id, now)
-                continue
-
-            new_events += self._store(shipment_id, result, now)
 
         return PollStats(checked=checked, new_events=new_events, errors=errors)
+
+    def poll_one(self, shipment_id: int, now: datetime) -> int:
+        """Fetch, store and evaluate one shipment; return the number of new events.
+
+        Carrier errors propagate to the caller: the polling loop records them and
+        marks the shipment as polled, while the manual refresh endpoint turns them
+        into an HTTP error without changing the cadence of the background poll.
+        """
+        with self.session_factory() as session:
+            shipment = session.get(Shipment, shipment_id)
+            if shipment is None or not shipment.tracking_number:
+                return 0
+            tracking_number = shipment.tracking_number
+
+        result = self.client.track(tracking_number)
+        return self._store(shipment_id, result, now)
 
     def _mark_polled(self, shipment_id: int, polled_at: datetime) -> None:
         with self.session_factory() as session:

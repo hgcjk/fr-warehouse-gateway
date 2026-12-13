@@ -9,12 +9,14 @@ import redis
 
 from app.carriers.base import CarrierAdapter
 from app.carriers.fallback import FallbackPolicy
+from app.carriers.laposte_suivi import LaPosteSuiviClient, get_shared_limiter
 from app.carriers.pickup_cache import RedisPickupCache
 from app.carriers.registry import build_registry
 from app.config import settings
 from app.db.session import SessionLocal
 from app.shipping.quoting import quote_for_request
 from app.shipping.service import ShippingService
+from app.tracking.poller import TrackingPoller
 
 _client = httpx.Client()
 
@@ -42,4 +44,20 @@ def get_shipping_service() -> ShippingService:
             max_extra_eur=settings.fallback_max_extra_eur,
             max_extra_ratio=settings.fallback_max_extra_ratio,
         ),
+    )
+
+
+@lru_cache
+def get_tracking_poller() -> TrackingPoller:
+    """The process-wide poller; manual refreshes share its La Poste token bucket."""
+    client = LaPosteSuiviClient(
+        _client,
+        settings.laposte_suivi_base_url,
+        settings.laposte_okapi_key,
+        limiter=get_shared_limiter(),
+    )
+    return TrackingPoller(
+        SessionLocal,
+        client,
+        stale_business_days=settings.tracking_stale_business_days,
     )

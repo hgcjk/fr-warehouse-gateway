@@ -201,6 +201,65 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
+  /orders/{order_id}:
+    patch:
+      tags:
+      - orders
+      summary: Edit an order that has not been shipped yet
+      operationId: update_order_orders__order_id__patch
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderOut'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /orders:
     get:
       tags:
@@ -333,6 +392,80 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: 资源冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /shipments/export.csv:
+    get:
+      tags:
+      - shipments
+      summary: Export shipments as a UTF-8 CSV (Excel friendly)
+      operationId: export_shipments_shipments_export_csv_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: merchant_code
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Merchant Code
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - pending
+            - creating
+            - created
+            - failed
+            - unknown
+            type: string
+          - type: 'null'
+          title: Status
+      - name: date_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Date From
+      - name: date_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Date To
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
           content:
             application/json:
               schema:
@@ -591,6 +724,71 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /shipments/{shipment_id}/tracking/refresh:
+    post:
+      tags:
+      - tracking
+      summary: Refresh the tracking timeline of a shipment
+      operationId: refresh_tracking_shipments__shipment_id__tracking_refresh_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Shipment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingOut'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 错误响应
           content:
             application/json:
               schema:
@@ -872,6 +1070,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /tariffs:
+    get:
+      tags:
+      - tariffs
+      summary: List the loaded tariffs with all versions
+      operationId: list_tariffs_tariffs_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/TariffOut'
+                type: array
+                title: Response List Tariffs Tariffs Get
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
   /health:
     get:
       tags:
@@ -1405,6 +1634,69 @@ components:
       - page
       - page_size
       title: OrderPage
+    OrderUpdate:
+      properties:
+        recipient_name:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Recipient Name
+        address_line:
+          anyOf:
+          - type: string
+            maxLength: 300
+            minLength: 1
+          - type: 'null'
+          title: Address Line
+        city:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+          - type: 'null'
+          title: City
+        postcode:
+          anyOf:
+          - type: string
+            maxLength: 5
+            minLength: 5
+            pattern: ^\d{5}$
+          - type: 'null'
+          title: Postcode
+        weight_kg:
+          anyOf:
+          - type: number
+            maximum: 1000.0
+            exclusiveMinimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Weight Kg
+        length_cm:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Length Cm
+        width_cm:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Width Cm
+        height_cm:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Height Cm
+      type: object
+      title: OrderUpdate
+      description: Editable order fields; omitted fields keep their stored value.
     PickupPointOut:
       properties:
         id:
@@ -1797,6 +2089,174 @@ components:
       - status
       - count
       title: StatusCount
+    TariffOut:
+      properties:
+        carrier:
+          type: string
+          title: Carrier
+        service:
+          type: string
+          title: Service
+        name:
+          type: string
+          title: Name
+        delivery_mode:
+          type: string
+          enum:
+          - home
+          - pickup
+          title: Delivery Mode
+        source:
+          type: string
+          title: Source
+        versions:
+          items:
+            $ref: '#/components/schemas/TariffVersionOut'
+          type: array
+          title: Versions
+      type: object
+      required:
+      - carrier
+      - service
+      - name
+      - delivery_mode
+      - source
+      title: TariffOut
+    TariffSurchargeOut:
+      properties:
+        code:
+          type: string
+          title: Code
+        label:
+          type: string
+          title: Label
+        amount:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Amount
+        percent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Percent
+        zones:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Zones
+      type: object
+      required:
+      - code
+      - label
+      title: TariffSurchargeOut
+    TariffVersionOut:
+      properties:
+        valid_from:
+          type: string
+          format: date
+          title: Valid From
+        valid_to:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Valid To
+        weight_rule:
+          $ref: '#/components/schemas/TariffWeightRuleOut'
+        zones:
+          additionalProperties:
+            type: string
+          type: object
+          title: Zones
+        transit_days:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Transit Days
+        max_weight_kg:
+          type: string
+          title: Max Weight Kg
+        max_length_cm:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Max Length Cm
+        volumetric_divisor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Volumetric Divisor
+        minimum_charge:
+          type: string
+          title: Minimum Charge
+        surcharges:
+          items:
+            $ref: '#/components/schemas/TariffSurchargeOut'
+          type: array
+          title: Surcharges
+      type: object
+      required:
+      - valid_from
+      - valid_to
+      - weight_rule
+      - zones
+      - transit_days
+      - max_weight_kg
+      - max_length_cm
+      - volumetric_divisor
+      - minimum_charge
+      title: TariffVersionOut
+    TariffWeightBandOut:
+      properties:
+        max_kg:
+          type: string
+          title: Max Kg
+        price:
+          type: string
+          title: Price
+      type: object
+      required:
+      - max_kg
+      - price
+      title: TariffWeightBandOut
+    TariffWeightRuleOut:
+      properties:
+        type:
+          type: string
+          title: Type
+        bands:
+          items:
+            $ref: '#/components/schemas/TariffWeightBandOut'
+          type: array
+          title: Bands
+        first_kg:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: First Kg
+        first_price:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: First Price
+        step_kg:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Step Kg
+        step_price:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Step Price
+      type: object
+      required:
+      - type
+      title: TariffWeightRuleOut
+      description: Mirror of the two weight-rule types used by the tariff files.
     TokenResponse:
       properties:
         access_token:

@@ -16,7 +16,7 @@ from app.core.security import Principal
 from app.db.session import get_session
 from app.models.merchant import Merchant
 from app.models.order import Order
-from app.models.shipment import Shipment
+from app.models.shipment import Shipment, ShipmentStatus
 from app.schemas.orders import (
     ImportIssue,
     OrderImportRequest,
@@ -24,6 +24,7 @@ from app.schemas.orders import (
     OrderIn,
     OrderOut,
     OrderPage,
+    OrderUpdate,
     ShipmentSummary,
 )
 
@@ -70,6 +71,25 @@ def _merchant_or_404(session: Session, merchant_code: str) -> Merchant:
             detail={"code": "merchant_not_found", "message": f"商户不存在：{merchant_code}"},
         )
     return merchant
+
+
+def _order_or_404(session: Session, principal: Principal, order_id: int) -> Order:
+    """Load an order, hiding another merchant's row behind the same 404."""
+    order = session.get(Order, order_id)
+    if order is None:
+        raise _order_not_found(order_id)
+    if principal.merchant_code is not None:
+        merchant = session.get(Merchant, order.merchant_id)
+        if merchant is None or merchant.code != principal.merchant_code:
+            raise _order_not_found(order_id)
+    return order
+
+
+def _order_not_found(order_id: int) -> HTTPException:
+    return HTTPException(
+        status_code=404,
+        detail={"code": "order_not_found", "message": f"订单不存在：{order_id}"},
+    )
 
 
 def _insert_orders(session: Session, merchant_id: int, orders: list[OrderIn]) -> set[str]:
@@ -239,6 +259,43 @@ def _order_out(order: Order, shipment: Shipment | None) -> OrderOut:
         created_at=order.created_at,
         shipment=summary,
     )
+
+
+@router.patch(
+    "/{order_id}",
+    response_model=OrderOut,
+    responses=error_responses(401, 403, 404, 409, 422),
+    summary="Edit an order that has not been shipped yet",
+)
+def update_order(
+    order_id: int,
+    body: OrderUpdate,
+    session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_operator)],
+) -> OrderOut:
+    order = _order_or_404(session, principal, order_id)
+    shipment = session.scalar(
+        select(Shipment).where(
+            Shipment.merchant_id == order.merchant_id,
+            Shipment.order_ref == order.order_ref,
+        )
+    )
+    if shipment is not None and shipment.status != ShipmentStatus.FAILED.value:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "order_locked",
+                "message": (
+                    f"订单已出单，当前运单状态为 {shipment.status}，不能修改"
+                ),
+            },
+        )
+
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(order, field, value)
+    session.commit()
+    session.refresh(order)
+    return _order_out(order, shipment)
 
 
 @router.get(

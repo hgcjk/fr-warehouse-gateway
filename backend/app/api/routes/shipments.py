@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import logging
 from dataclasses import asdict, replace
-from typing import Annotated
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,6 +23,7 @@ from app.api.auth_deps import (
 )
 from app.api.deps import get_shipping_service
 from app.carriers.base import Address
+from app.config import settings
 from app.core.errors import error_responses
 from app.core.security import Principal
 from app.db.session import get_session
@@ -41,6 +47,24 @@ from app.shipping.state_machine import InvalidTransition
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
 logger = logging.getLogger(__name__)
+
+BUSINESS_TZ = ZoneInfo(settings.business_timezone)
+ExportStatus = Literal["pending", "creating", "created", "failed", "unknown"]
+EXPORT_COLUMNS = (
+    "created_at",
+    "merchant_code",
+    "order_ref",
+    "reference",
+    "carrier",
+    "service",
+    "delivery_mode",
+    "status",
+    "tracking_number",
+    "tracking_status",
+    "price_eur",
+    "fallback_reason",
+)
+EXPORT_BATCH_SIZE = 500
 
 
 def _error(status_code: int, code: str, message: str) -> HTTPException:
@@ -247,6 +271,105 @@ def create_shipment(
     response.status_code = _create_status(outcome)
     alternatives = tuple(FallbackOptionOut(**asdict(o)) for o in outcome.alternatives)
     return _shipment_out(shipment, alternatives)
+
+
+def _paris_timestamp(value: datetime) -> str:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(BUSINESS_TZ).isoformat(timespec="seconds")
+
+
+def _csv_value(value: object) -> str:
+    return "" if value is None else str(value)
+
+
+def _export_rows(session: Session, statement, delivery_modes: dict[str, str]):
+    """Yield the CSV in batches, keeping the BOM at the very start."""
+    yield b"\xef\xbb\xbf"
+
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer.writerow(EXPORT_COLUMNS)
+    yield buffer.getvalue().encode("utf-8")
+    buffer.seek(0)
+    buffer.truncate(0)
+
+    result = session.execute(statement.execution_options(yield_per=EXPORT_BATCH_SIZE))
+    for index, (shipment, merchant_code) in enumerate(result, start=1):
+        writer.writerow(
+            [
+                _paris_timestamp(shipment.created_at),
+                merchant_code,
+                shipment.order_ref,
+                shipment.reference,
+                shipment.carrier,
+                shipment.service,
+                delivery_modes.get(shipment.service, ""),
+                shipment.status,
+                _csv_value(shipment.tracking_number),
+                _csv_value(shipment.tracking_status),
+                _csv_value(shipment.price_eur),
+                _csv_value(shipment.fallback_reason),
+            ]
+        )
+        if index % EXPORT_BATCH_SIZE == 0:
+            yield buffer.getvalue().encode("utf-8")
+            buffer.seek(0)
+            buffer.truncate(0)
+    if buffer.tell():
+        yield buffer.getvalue().encode("utf-8")
+
+
+@router.get(
+    "/export.csv",
+    responses=error_responses(401, 403, 422),
+    summary="Export shipments as a UTF-8 CSV (Excel friendly)",
+)
+def export_shipments(
+    session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_viewer)],
+    merchant_code: Annotated[str | None, Query()] = None,
+    status: Annotated[ExportStatus | None, Query()] = None,
+    date_from: Annotated[date | None, Query()] = None,
+    date_to: Annotated[date | None, Query()] = None,
+) -> StreamingResponse:
+    # An API key is forced to its own merchant; asking for another one is a 403.
+    if principal.merchant_code is not None and merchant_code:
+        ensure_merchant(principal, merchant_code)
+    effective_merchant = (
+        principal.merchant_code if principal.merchant_code is not None else merchant_code
+    )
+
+    conditions = []
+    if effective_merchant:
+        conditions.append(Merchant.code == effective_merchant)
+    if status is not None:
+        conditions.append(Shipment.status == status)
+    if date_from is not None:
+        conditions.append(
+            Shipment.created_at
+            >= datetime.combine(date_from, time.min, tzinfo=BUSINESS_TZ)
+        )
+    if date_to is not None:
+        # Europe/Paris day boundary: date_to covers the whole day, hence +1 day exclusive.
+        next_day = date_to + timedelta(days=1)
+        conditions.append(
+            Shipment.created_at < datetime.combine(next_day, time.min, tzinfo=BUSINESS_TZ)
+        )
+
+    statement = (
+        select(Shipment, Merchant.code)
+        .join(Merchant, Shipment.merchant_id == Merchant.id)
+        .where(*conditions)
+        .order_by(Shipment.created_at.asc(), Shipment.id.asc())
+    )
+    delivery_modes = {tariff.service: tariff.delivery_mode for tariff in get_tariffs()}
+    filename = f"shipments-{datetime.now(BUSINESS_TZ):%Y%m%d}.csv"
+    return StreamingResponse(
+        _export_rows(session, statement, delivery_modes),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get(

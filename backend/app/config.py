@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     # La Poste Suivi v2 tracking API (module 4); the local mock listens on 8083.
     laposte_suivi_base_url: str = "http://localhost:8083"
     laposte_okapi_key: str = ""
+    # One process-wide token bucket shared by the poller and manual refreshes.
+    laposte_rate_per_second: float = 2.0
+    laposte_rate_burst: int = 4
 
     # Carrier protection (ADR 0003). One token bucket per carrier, in-process.
     carrier_rate_per_second: float = 2.0

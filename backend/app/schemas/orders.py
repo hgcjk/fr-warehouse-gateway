@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class OrderIn(BaseModel):
@@ -23,6 +23,33 @@ class OrderIn(BaseModel):
 class OrderImportRequest(BaseModel):
     merchant_code: str
     orders: list[OrderIn] = Field(min_length=1, max_length=1000)
+
+
+class OrderUpdate(BaseModel):
+    """Editable order fields; omitted fields keep their stored value."""
+
+    recipient_name: str | None = Field(default=None, min_length=1, max_length=200)
+    address_line: str | None = Field(default=None, min_length=1, max_length=300)
+    city: str | None = Field(default=None, min_length=1, max_length=100)
+    postcode: str | None = Field(default=None, min_length=5, max_length=5, pattern=r"^\d{5}$")
+    weight_kg: Decimal | None = Field(default=None, gt=0, le=1000)
+    length_cm: Decimal | None = Field(default=None, gt=0)
+    width_cm: Decimal | None = Field(default=None, gt=0)
+    height_cm: Decimal | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def _reject_null_for_required_fields(self):
+        # Dimensions may be cleared with null; the other fields are NOT NULL.
+        for field in (
+            "recipient_name",
+            "address_line",
+            "city",
+            "postcode",
+            "weight_kg",
+        ):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} 不能为 null")
+        return self
 
 
 class ImportIssue(BaseModel):

@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Added
+- 手动刷新单票轨迹 `POST /shipments/{id}/tracking/refresh`：与定时轮询共用 La Poste 限速桶，30 秒内重复刷新不再请求渠道。
+- 订单纠错 `PATCH /orders/{id}`（仅未出单或运单失败的订单）。
+- 对账导出 `GET /shipments/export.csv`（状态、日期、商户筛选，UTF-8 BOM）。
+- 价目表只读 `GET /tariffs`。
+
 ## [1.1.0] - 2026-12-14
 
 ### Fixed

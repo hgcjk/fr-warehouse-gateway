@@ -15,6 +15,7 @@ from app.api.routes import (
     pickup_points,
     quotes,
     shipments,
+    tariffs,
     tracking,
 )
 from app.carriers.laposte_suivi import LaPosteSuiviClient
@@ -85,6 +86,7 @@ app.include_router(tracking.router)
 app.include_router(alerts.router)
 app.include_router(pickup_points.router)
 app.include_router(dashboard.router)
+app.include_router(tariffs.router)
 
 
 class HealthResponse(BaseModel):
