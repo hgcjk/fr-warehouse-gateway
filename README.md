@@ -1,6 +1,6 @@
 # storage_v1 · 海外仓尾程网关
 
-从这一版开始，项目的所有东西都放在这里（git 仓库根）。当前版本 **0.6.0**：后端有 `/health` 和 `POST /quotes`（运价引擎，见 docs/adr/0004），数据库为 Docker 起的 PostgreSQL（见 docs/adr/0001），快递适配层与 Colissimo / Mondial Relay 模拟服务已就位，适配层自带每渠道限速、重试（429 按 Retry-After）和自提点缓存（见 docs/adr/0003），CI 跑 ruff + pytest（PostgreSQL）+ 契约检查；前端 `frontend/` 为 Vue 3 + Element Plus 后台空壳（见 docs/adr/0005）。出单幂等、渠道降级、追踪还是占位文件。
+从这一版开始，项目的所有东西都放在这里（git 仓库根）。当前版本 **0.7.0**：后端有 `/health` 和 `POST /quotes`（运价引擎，见 docs/adr/0004），数据库为 Docker 起的 PostgreSQL（见 docs/adr/0001），快递适配层与 Colissimo / Mondial Relay 模拟服务已就位，适配层自带每渠道限速、重试（429 按 Retry-After）和自提点缓存（见 docs/adr/0003），CI 跑 ruff + pytest（PostgreSQL）+ 契约检查；前端 `frontend/` 为 Vue 3 + Element Plus 后台空壳（见 docs/adr/0005）。第 2 周主流程已通：订单导入 → 比价 → 出单（幂等、超时先查后补、同派送方式降级、PDF 面单）→ La Poste 轨迹轮询与 3 条异常告警；前端有比价出单页和订单列表。
 开发流程见上级目录的《海外仓尾程网关 · 软件开发流程（三周版）》。
 
 ```

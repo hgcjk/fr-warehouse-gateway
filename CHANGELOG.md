@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-13
+
 ### Added
 - 模块 2 出单幂等（`app/shipping/`）：状态机（非法转换抛 `InvalidTransition`）；请求指纹、参考号 `OW-<商户>-<订单号>`；`INSERT ... ON CONFLICT DO NOTHING` 抢占出单权，同业务键或同 `Idempotency-Key`（24 小时）不同内容抛 `IdempotencyConflict`；`ShippingService`：抢到的请求调渠道，没抢到的读结果或短轮询等待，`unknown` 用 `SELECT ... FOR UPDATE SKIP LOCKED` 保证只有一个请求先查后补，确认没有才用同一参考号重试，单票最多调用渠道 3 次后转人工。
 - Mondial Relay 自提点查询（`WSI4_PointRelais_Recherche`，解析坐标与营业时间）和 `GET /pickup-points`（经限速与 Redis 缓存）；模拟服务支持自提点查询；`scripts/probe_mondial_relay.py` 实测正式接口：公开测试凭证 BDTEST12、BDTEST13 均返回 STAT 95，v1 自提点用模拟服务。
@@ -17,6 +19,9 @@
 - 统一错误体 `ErrorResponse {code, message, details}`：HTTP 错误、参数校验错误、未捕获异常都按它返回。
 - `shipments` 新增 `tracking_status`、`last_polled_at` 两列（迁移 `01547a2b97cf`），供轨迹轮询分档。
 - PostgreSQL 集成测试：并发两次只出一张、Colissimo 模拟“超时但已出单”补记不重出、409 冲突、重复超时停止重试等 9 个。
+
+### Fixed
+- 两个并发出单请求偶发撞上参考号唯一索引（`ON CONFLICT` 只指定了业务键）：改为不指定冲突目标，输家一律读取赢家的记录。
 
 ## [0.6.0] - 2026-12-13
 
