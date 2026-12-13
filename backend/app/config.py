@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +29,14 @@ class Settings(BaseSettings):
     mondial_relay_base_url: str = "http://localhost:8082/Web_Services.asmx"
     mondial_relay_enseigne: str = ""
     mondial_relay_private_key: str = ""
+
+    # Carrier protection (ADR 0003). One token bucket per carrier, in-process.
+    carrier_rate_per_second: float = 2.0
+    carrier_rate_burst: int = 4
+    # Per-carrier rate overrides keyed by carrier code; set as JSON in the env.
+    carrier_rate_overrides: dict[str, float] = Field(default_factory=dict)
+    # Pickup-point search cache lifetime (24 h).
+    pickup_cache_ttl_seconds: int = 86400
 
 
 settings = Settings()

@@ -9,11 +9,18 @@ from app.carriers.chronopost import ChronopostAdapter
 from app.carriers.colissimo import ColissimoAdapter
 from app.carriers.dpd import DpdAdapter
 from app.carriers.gls import GlsAdapter
+from app.carriers.guarded import GuardedAdapter
 from app.carriers.mondial_relay import MondialRelayAdapter
+from app.carriers.pickup_cache import PickupCache
+from app.carriers.ratelimit import TokenBucket
 from app.config import Settings
 
 
-def build_registry(settings: Settings, client: httpx.Client) -> dict[str, CarrierAdapter]:
+def build_registry(
+    settings: Settings,
+    client: httpx.Client,
+    pickup_cache: PickupCache | None = None,
+) -> dict[str, CarrierAdapter]:
     adapters: list[CarrierAdapter] = [
         ColissimoAdapter(
             client,
@@ -31,4 +38,19 @@ def build_registry(settings: Settings, client: httpx.Client) -> dict[str, Carrie
         DpdAdapter(),
         GlsAdapter(),
     ]
-    return {a.code: a for a in adapters}
+    registry: dict[str, CarrierAdapter] = {}
+    for adapter in adapters:
+        rate = settings.carrier_rate_overrides.get(
+            adapter.code, settings.carrier_rate_per_second
+        )
+        limiter = TokenBucket(
+            rate,
+            settings.carrier_rate_burst,
+            carrier=adapter.code,
+        )
+        registry[adapter.code] = GuardedAdapter(
+            adapter,
+            limiter,
+            pickup_cache=pickup_cache,
+        )
+    return registry

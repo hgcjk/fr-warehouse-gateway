@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
+### Added
+- 适配层保护上游（ADR 0003）：`app/carriers/ratelimit.py` 每渠道一个进程内令牌桶（默认每秒 2 次、突发 4 次，可按渠道覆盖）；`app/carriers/retry.py` 重试策略（最多 2 次，退避 1 s、2 s 加 0–20% 抖动，总时限 15 s；429 按 `Retry-After` 等待；永久错误与结果未知不重试）；`app/carriers/pickup_cache.py` 自提点结果缓存（Redis，24 小时，Redis 故障时降级为未命中；另有内存版）；`app/carriers/guarded.py` 用装饰器把三者套在任意适配器外，`build_registry` 默认包装所有渠道。
+- 配置项 `CARRIER_RATE_PER_SECOND`、`CARRIER_RATE_BURST`、`CARRIER_RATE_OVERRIDES`、`PICKUP_CACHE_TTL_SECONDS`（`.env.example` 同步）。
+- `deploy/docker-compose.yml` 新增 Redis 7 服务。
+- 测试 27 个（限速、重试、缓存、包装器，含 Colissimo 模拟服务 429 场景）。
+
+### Changed
+- 前端模板按 ESLint 规则整理格式，`npm run lint` 0 警告（行为不变）。
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
