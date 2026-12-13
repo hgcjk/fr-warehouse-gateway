@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
+### Added
+- `scripts/export_openapi.py`：把 FastAPI 生成的 OpenAPI 导出到 `api/openapi.yaml`，`--check` 用于 CI；测试 `tests/test_openapi_export.py` 在本地也会发现契约过期。
+- GitHub Actions `.github/workflows/ci.yml`：ruff、pytest（起 PostgreSQL 服务，`pg` 测试必跑）、契约一致性检查。
+- 开发依赖 `pyyaml`（此前已作为间接依赖安装，版本不变，`requirements.lock` 无变化）。
+
+### Changed
+- `GET /health` 声明响应模型 `HealthResponse`，前端可据此生成类型。
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

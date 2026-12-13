@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: warehouse
+          POSTGRES_PASSWORD: warehouse
+          POSTGRES_DB: warehouse_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U warehouse -d warehouse_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      CI: "true"  # tests marked "pg" must not be skipped here
+      DATABASE_URL: postgresql+psycopg://warehouse:warehouse@localhost:5432/warehouse_test
+      TEST_DATABASE_URL: postgresql+psycopg://warehouse:warehouse@localhost:5432/warehouse_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          uv venv .venv --python 3.12
+          uv pip install --python .venv/bin/python -r requirements.lock
+          uv pip install --python .venv/bin/python -e ".[dev]" --no-deps
+      - name: Ruff
+        run: .venv/bin/ruff check .
+      - name: Pytest (PostgreSQL)
+        run: .venv/bin/python -m pytest -q
+      - name: OpenAPI contract is up to date
+        run: .venv/bin/python scripts/export_openapi.py --check

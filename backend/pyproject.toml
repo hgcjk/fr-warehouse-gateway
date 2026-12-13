@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "overseas-warehouse"
-version = "0.4.0"
+version = "0.5.0"
 description = "海外仓尾程网关 / 中台"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -36,6 +36,7 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "ruff>=0.6",
+    "pyyaml>=6.0",
 ]
 
 [tool.setuptools.packages.find]

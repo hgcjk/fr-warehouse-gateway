@@ -1,6 +1,6 @@
 ﻿# 海外仓尾程网关（Overseas Warehouse Gateway）
 
-当前版本：**0.4.0**（`/health`、`POST /quotes` 比价接口与运价引擎；PostgreSQL 数据模型与首个迁移；快递适配层接口、错误分类与 Colissimo / Mondial Relay 模拟服务）。开发流程见仓库上级目录的 `海外仓尾程网关 · 软件开发流程（三周版）.md`。
+当前版本：**0.5.0**（接口契约导出到 `api/openapi.yaml`，GitHub Actions CI；`/health`、`POST /quotes` 比价接口与运价引擎；PostgreSQL 数据模型与首个迁移；快递适配层接口、错误分类与 Colissimo / Mondial Relay 模拟服务）。开发流程见仓库上级目录的 `海外仓尾程网关 · 软件开发流程（三周版）.md`。
 
 以下命令都在 `storage_v1\backend` 目录下执行。
 
@@ -32,6 +32,9 @@ uvicorn app.main:app --reload
 pytest
 ruff check .
 ruff format .
+
+# 接口契约：改了接口后重新导出（CI 用 --check 检查是否一致）
+.\.venv\Scripts\python.exe scripts\export_openapi.py
 
 # 数据库迁移（有模型后使用）
 alembic revision --autogenerate -m "说明"
@@ -70,6 +73,7 @@ requirements.lock  实际安装版本的完整锁定清单
 | 测试与规范（dev） | pytest | 单元 / 接口测试 | 9.2.0 |
 | 测试与规范（dev） | pytest-asyncio | 异步测试支持 | 1.5.0 |
 | 测试与规范（dev） | ruff | 代码检查与格式化 | 0.17.7 |
+| 测试与规范（dev） | pyyaml | 导出 `api/openapi.yaml`（`scripts/export_openapi.py`） | 6.0.4 |
 
 间接依赖（pydantic、starlette 等）的版本见 `requirements.lock`。
 
