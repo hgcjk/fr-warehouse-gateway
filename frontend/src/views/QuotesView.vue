@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { FormInstance, FormItemRule, FormRules } from 'element-plus'
 import { computed, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
 import CreateShipmentDialog from '@/components/CreateShipmentDialog.vue'
 import { useAuthStore } from '@/stores/auth'
-import { DELIVERY_MODE_LABELS } from '@/utils/labels'
+import { carrierLabel, DELIVERY_MODE_LABELS } from '@/utils/labels'
 
 type BreakdownLineOut = components['schemas']['BreakdownLineOut']
 type QuoteOut = components['schemas']['QuoteOut']
@@ -21,7 +21,18 @@ interface QuoteForm {
   heightCm: string
   postcode: string
   deliveryMode: '' | 'home' | 'pickup'
+  quoteDate: string
+  carriers: string[]
 }
+
+/** Carrier codes accepted by POST /quotes. */
+const CARRIER_VALUES: string[] = [
+  'colissimo',
+  'mondial_relay',
+  'chronopost',
+  'dpd',
+  'gls',
+]
 
 const ZONE_LABELS: Record<QuoteResponse['zone'], string> = {
   mainland: '本土',
@@ -47,6 +58,8 @@ const form = reactive<QuoteForm>({
   heightCm: '',
   postcode: '',
   deliveryMode: '',
+  quoteDate: todayInParis(),
+  carriers: [],
 })
 
 const quoteLoading = ref(false)
@@ -108,11 +121,35 @@ const rules: FormRules<QuoteForm> = {
 }
 
 const route = useRoute()
+const router = useRouter()
 
 function queryText(key: string): string {
   const value = route.query[key]
   return typeof value === 'string' ? value : ''
 }
+
+/** Today in the business timezone used by the rating backend. */
+function todayInParis(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const part = (type: string): string =>
+    parts.find((item) => item.type === type)?.value ?? ''
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+function parseCarriers(value: unknown): string[] {
+  const text = typeof value === 'string' ? value : ''
+  return text
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => CARRIER_VALUES.includes(item))
+}
+
+const orderRef = computed(() => queryText('order_ref'))
 
 /** Prefill the form when the orders page sends the parcel details as query. */
 function applyQueryPrefill(): void {
@@ -136,9 +173,64 @@ function applyQueryPrefill(): void {
   if (postcode !== '') {
     form.postcode = postcode
   }
+  const quoteDate = queryText('quote_date')
+  form.quoteDate = quoteDate !== '' ? quoteDate : todayInParis()
+  form.carriers = parseCarriers(route.query.carriers)
 }
 
-watch(() => route.query, applyQueryPrefill, { immediate: true })
+function normalizedRouteQuery(): Record<string, string> {
+  const result: Record<string, string> = {}
+  for (const [key, value] of Object.entries(route.query)) {
+    if (typeof value === 'string' && value !== '') {
+      result[key] = value
+    }
+  }
+  return result
+}
+
+function sameQuery(left: Record<string, string>, right: Record<string, string>): boolean {
+  const leftKeys = Object.keys(left)
+  if (leftKeys.length !== Object.keys(right).length) {
+    return false
+  }
+  return leftKeys.every((key) => left[key] === right[key])
+}
+
+/** Mirror the quote options to the URL without dropping the parcel prefill. */
+function writeQuery(): void {
+  const current = normalizedRouteQuery()
+  const next: Record<string, string> = { ...current }
+  if (form.quoteDate !== '') {
+    next.quote_date = form.quoteDate
+  } else {
+    delete next.quote_date
+  }
+  if (form.carriers.length > 0) {
+    next.carriers = form.carriers.join(',')
+  } else {
+    delete next.carriers
+  }
+  if (sameQuery(next, current)) {
+    return
+  }
+  void router.replace({ query: next })
+}
+
+function onQuoteOptionChange(): void {
+  writeQuery()
+}
+
+// Parcel fields are applied once on entry; later URL updates only mirror the
+// quote options, so changing them does not reset fields the user is editing.
+applyQueryPrefill()
+watch(
+  () => [queryText('quote_date'), queryText('carriers')] as const,
+  () => {
+    const quoteDate = queryText('quote_date')
+    form.quoteDate = quoteDate !== '' ? quoteDate : todayInParis()
+    form.carriers = parseCarriers(route.query.carriers)
+  },
+)
 
 function zoneLabel(zone: QuoteResponse['zone']): string {
   return ZONE_LABELS[zone] ?? zone
@@ -189,6 +281,10 @@ async function compare() {
       postcode: form.postcode.trim(),
       country: 'FR',
       delivery_mode: form.deliveryMode === '' ? null : form.deliveryMode,
+      quote_date: form.quoteDate === '' ? null : form.quoteDate,
+    }
+    if (form.carriers.length > 0) {
+      body.carriers = [...form.carriers]
     }
     const length = form.lengthCm.trim()
     const width = form.widthCm.trim()
@@ -342,6 +438,55 @@ function openCreate(row: QuoteOut) {
               </el-select>
             </el-form-item>
           </el-col>
+          <el-col
+            :xs="24"
+            :sm="12"
+            :lg="8"
+          >
+            <el-form-item
+              label="报价日期"
+              prop="quoteDate"
+            >
+              <el-date-picker
+                v-model="form.quoteDate"
+                type="date"
+                value-format="YYYY-MM-DD"
+                placeholder="默认今天"
+                :clearable="false"
+                style="width: 100%"
+                @change="onQuoteOptionChange"
+              />
+            </el-form-item>
+          </el-col>
+          <el-col
+            :xs="24"
+            :sm="12"
+            :lg="8"
+          >
+            <el-form-item
+              label="渠道"
+              prop="carriers"
+            >
+              <el-select
+                v-model="form.carriers"
+                multiple
+                filterable
+                clearable
+                collapse-tags
+                collapse-tags-tooltip
+                placeholder="全部渠道（不选即全部）"
+                style="width: 100%"
+                @change="onQuoteOptionChange"
+              >
+                <el-option
+                  v-for="item in CARRIER_VALUES"
+                  :key="item"
+                  :label="carrierLabel(item)"
+                  :value="item"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
         </el-row>
         <el-form-item>
           <el-button
@@ -373,7 +518,7 @@ function openCreate(row: QuoteOut) {
         >
           {{ zoneLabel(quote.zone) }}
         </el-tag>
-        <span class="muted">报价日期 {{ quote.quote_date }}</span>
+        <span class="muted">所用报价日期 {{ quote.quote_date }}</span>
       </div>
 
       <el-table
@@ -528,6 +673,7 @@ function openCreate(row: QuoteOut) {
     <CreateShipmentDialog
       v-model="dialogVisible"
       :quote="selectedQuote"
+      :order-ref="orderRef"
     />
   </div>
 </template>

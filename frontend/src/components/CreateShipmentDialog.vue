@@ -19,6 +19,8 @@ type ShipmentStatus = ShipmentOut['status']
 const props = defineProps<{
   modelValue: boolean
   quote: QuoteOut | null
+  /** Order to preselect when the dialog opens (from the orders -> quote flow). */
+  orderRef?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -51,6 +53,7 @@ const orders = ref<OrderOut[]>([])
 const ordersLoading = ref(false)
 const ordersError = ref('')
 const selectedOrderRef = ref('')
+const preselectHint = ref('')
 
 const pickupPoints = ref<PickupPointOut[]>([])
 const pickupLoading = ref(false)
@@ -146,6 +149,7 @@ function reset() {
   ordersLoading.value = false
   ordersError.value = ''
   selectedOrderRef.value = ''
+  preselectHint.value = ''
   pickupPoints.value = []
   pickupLoading.value = false
   pickupError.value = ''
@@ -175,11 +179,27 @@ async function loadOrders() {
       return
     }
     orders.value = data?.items ?? []
+    selectPreselectedOrder()
   } catch (error) {
     ordersError.value = errorMessage(error)
   } finally {
     ordersLoading.value = false
   }
+}
+
+/** Select the order sent from the orders page, or explain why it is missing. */
+function selectPreselectedOrder() {
+  const requested = props.orderRef?.trim() ?? ''
+  if (requested === '') {
+    return
+  }
+  if (orders.value.some((order) => order.order_ref === requested)) {
+    selectedOrderRef.value = requested
+    preselectHint.value = ''
+    void loadPickupPoints()
+    return
+  }
+  preselectHint.value = `订单 ${requested} 不在待出单列表（可能已出单或已被占用）`
 }
 
 async function loadPickupPoints() {
@@ -417,6 +437,12 @@ onBeforeUnmount(cancelPolling)
           class="field-error"
         >
           {{ ordersError }}
+        </div>
+        <div
+          v-else-if="preselectHint"
+          class="field-hint"
+        >
+          {{ preselectHint }}
         </div>
         <div
           v-else-if="!ordersLoading && orders.length === 0"

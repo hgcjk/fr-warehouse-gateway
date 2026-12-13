@@ -259,6 +259,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the operations dashboard summary */
+        get: operations["dashboard_summary_dashboard_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -349,6 +366,37 @@ export interface components {
              * @description EUR, not rounded except on the rounding line
              */
             amount: string;
+        };
+        /** CarrierCount */
+        CarrierCount: {
+            /** Carrier */
+            carrier: string;
+            /** Count */
+            count: number;
+        };
+        /** DashboardSummary */
+        DashboardSummary: {
+            /** Pending Orders */
+            pending_orders: number;
+            /** Shipped Today */
+            shipped_today: number;
+            /** Failed Shipments */
+            failed_shipments: number;
+            /** Unknown Shipments */
+            unknown_shipments: number;
+            /** Open Alerts */
+            open_alerts: number;
+            /** By Status */
+            by_status: components["schemas"]["StatusCount"][];
+            /** By Carrier */
+            by_carrier: components["schemas"]["CarrierCount"][];
+            /** By Tracking Status */
+            by_tracking_status: components["schemas"]["StatusCount"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
         };
         /** ErrorResponse */
         ErrorResponse: {
@@ -708,6 +756,13 @@ export interface components {
             service: string;
             /** Tracking Number */
             tracking_number: string | null;
+        };
+        /** StatusCount */
+        StatusCount: {
+            /** Status */
+            status: string;
+            /** Count */
+            count: number;
         };
         /** TokenResponse */
         TokenResponse: {
@@ -1499,6 +1554,8 @@ export interface operations {
             query?: {
                 state?: ("open" | "resolved") | null;
                 alert_type?: string | null;
+                shipment_id?: number | null;
+                merchant_code?: string | null;
                 page?: number;
                 page_size?: number;
             };
@@ -1678,6 +1735,55 @@ export interface operations {
             };
             /** @description 错误响应 */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    dashboard_summary_dashboard_summary_get: {
+        parameters: {
+            query?: {
+                merchant_code?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardSummary"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数不合法 */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

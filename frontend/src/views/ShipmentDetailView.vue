@@ -21,7 +21,7 @@ type FallbackOptionOut = components['schemas']['FallbackOptionOut']
 type ShipmentOut = components['schemas']['ShipmentOut']
 type TrackingOut = components['schemas']['TrackingOut']
 
-/** The alerts endpoint has no shipment filter; one maximal page is enough here. */
+/** One maximal page is enough for the alerts of a single shipment. */
 const ALERT_PAGE_SIZE = 100
 const PARIS_TIME_ZONE = 'Europe/Paris'
 
@@ -109,6 +109,7 @@ async function loadAlerts(id: number, run: number): Promise<void> {
     const { data, error } = await api.GET('/alerts', {
       params: {
         query: {
+          shipment_id: id,
           state: null,
           page: 1,
           page_size: ALERT_PAGE_SIZE,
@@ -122,7 +123,7 @@ async function loadAlerts(id: number, run: number): Promise<void> {
       alertsError.value = errorMessage(error)
       return
     }
-    alerts.value = (data?.items ?? []).filter((alert) => alert.shipment_id === id)
+    alerts.value = data?.items ?? []
   } catch (error) {
     if (run === loadRun) {
       alertsError.value = errorMessage(error)

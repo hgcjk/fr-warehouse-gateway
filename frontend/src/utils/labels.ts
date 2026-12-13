@@ -89,6 +89,15 @@ export const DELIVERY_MODE_LABELS: Record<DeliveryMode, string> = {
   pickup: '自提点',
 }
 
+/** Carrier display names used by the dashboard and the quote filter. */
+export const CARRIER_LABELS: Record<string, string> = {
+  colissimo: 'Colissimo 法国邮政',
+  mondial_relay: 'Mondial Relay 自提网络',
+  chronopost: 'Chronopost 法国快递',
+  dpd: 'DPD 快递',
+  gls: 'GLS 快递',
+}
+
 export function orderStatusLabel(status: string | null | undefined): string {
   if (!status) {
     return '—'
@@ -129,4 +138,11 @@ export function trackingStatusTagType(status: string | null | undefined): TagTyp
     return 'info'
   }
   return TRACKING_STATUS_TAG_TYPES[status as TrackingStatus] ?? 'info'
+}
+
+export function carrierLabel(code: string | null | undefined): string {
+  if (!code) {
+    return '—'
+  }
+  return CARRIER_LABELS[code] ?? code
 }

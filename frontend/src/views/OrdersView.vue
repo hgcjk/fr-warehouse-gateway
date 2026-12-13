@@ -213,6 +213,7 @@ function isCreated(order: OrderOut): boolean {
 
 function startShipment(order: OrderOut): void {
   const query: Record<string, string> = {
+    order_ref: order.order_ref,
     weight_kg: order.weight_kg,
     postcode: order.postcode,
   }
@@ -243,6 +244,14 @@ function openTracking(order: OrderOut): void {
   }
   trackingShipmentId.value = shipment.id
   trackingVisible.value = true
+}
+
+function openShipment(order: OrderOut): void {
+  const shipment = order.shipment
+  if (!shipment) {
+    return
+  }
+  void router.push({ name: 'shipment-detail', params: { id: shipment.id } })
 }
 
 watch(
@@ -428,6 +437,24 @@ onBeforeUnmount(() => {
                 @click="openTracking(row)"
               >
                 轨迹
+              </el-button>
+            </template>
+            <template v-else-if="orderStatus(row) === 'failed'">
+              <el-button
+                link
+                type="danger"
+                @click="openShipment(row)"
+              >
+                处理
+              </el-button>
+            </template>
+            <template v-else-if="orderStatus(row) === 'unknown'">
+              <el-button
+                link
+                type="warning"
+                @click="openShipment(row)"
+              >
+                核实
               </el-button>
             </template>
             <span v-else>—</span>
