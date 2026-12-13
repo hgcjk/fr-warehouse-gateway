@@ -1,46 +1,146 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+import { api, errorMessage } from '@/api/client'
+
 export type Role = 'viewer' | 'operator'
 
-interface User {
+interface Session {
+  token: string
+  expiresAt: string
   username: string
   role: Role
 }
 
-const STORAGE_KEY = 'ow-admin-user'
+export interface User {
+  username: string
+  role: Role
+}
 
-/**
- * Week 1 placeholder: the backend has no /auth yet (JWT + roles arrive in week 3,
- * ADR 0005). Until then the two demo accounts are recognised here so the layout,
- * route guard and role-based UI can be built and reviewed. This is NOT security:
- * the backend will enforce permissions.
- */
-const DEMO_ACCOUNTS: Record<string, Role> = { viewer: 'viewer', operator: 'operator' }
+const STORAGE_KEY = 'ow-admin-session'
+const MAX_TIMEOUT_MS = 2_147_483_647
 
-function loadUser(): User | null {
+function isExpired(expiresAt: string): boolean {
+  const timestamp = Date.parse(expiresAt)
+  return !Number.isFinite(timestamp) || timestamp <= Date.now()
+}
+
+function parseSession(raw: string): Session | null {
+  try {
+    const value = JSON.parse(raw) as Partial<Session> | null
+    if (
+      value === null ||
+      typeof value.token !== 'string' ||
+      value.token === '' ||
+      typeof value.username !== 'string' ||
+      value.username === '' ||
+      (value.role !== 'viewer' && value.role !== 'operator') ||
+      typeof value.expiresAt !== 'string' ||
+      isExpired(value.expiresAt)
+    ) {
+      return null
+    }
+    return {
+      token: value.token,
+      expiresAt: value.expiresAt,
+      username: value.username,
+      role: value.role,
+    }
+  } catch {
+    return null
+  }
+}
+
+function loadSession(): Session | null {
   const raw = sessionStorage.getItem(STORAGE_KEY)
-  return raw ? (JSON.parse(raw) as User) : null
+  if (raw === null) {
+    return null
+  }
+  const session = parseSession(raw)
+  if (session === null) {
+    sessionStorage.removeItem(STORAGE_KEY)
+  }
+  return session
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  const user = ref<User | null>(loadUser())
-  const isLoggedIn = computed(() => user.value !== null)
-  const canOperate = computed(() => user.value?.role === 'operator')
+  const session = ref<Session | null>(loadSession())
+  const user = computed<User | null>(() =>
+    session.value === null
+      ? null
+      : { username: session.value.username, role: session.value.role },
+  )
+  const token = computed(() => session.value?.token ?? '')
+  const isLoggedIn = computed(
+    () => session.value !== null && !isExpired(session.value.expiresAt),
+  )
+  const canOperate = computed(() => session.value?.role === 'operator')
 
-  async function login(username: string, password: string): Promise<void> {
-    const role = DEMO_ACCOUNTS[username]
-    if (!role || password !== 'demo') {
-      throw new Error('用户名或密码错误')
+  let expiryTimer: ReturnType<typeof setTimeout> | null = null
+
+  function clearExpiryTimer(): void {
+    if (expiryTimer !== null) {
+      clearTimeout(expiryTimer)
+      expiryTimer = null
     }
-    user.value = { username, role }
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(user.value))
+  }
+
+  function persist(): void {
+    if (session.value === null) {
+      sessionStorage.removeItem(STORAGE_KEY)
+      return
+    }
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session.value))
   }
 
   function logout(): void {
-    user.value = null
-    sessionStorage.removeItem(STORAGE_KEY)
+    clearExpiryTimer()
+    session.value = null
+    persist()
   }
 
-  return { user, isLoggedIn, canOperate, login, logout }
+  function scheduleExpiry(): void {
+    clearExpiryTimer()
+    if (session.value === null) {
+      return
+    }
+    const remaining = Date.parse(session.value.expiresAt) - Date.now()
+    if (remaining <= 0) {
+      logout()
+      return
+    }
+    if (remaining <= MAX_TIMEOUT_MS) {
+      expiryTimer = setTimeout(() => {
+        logout()
+      }, remaining)
+    }
+  }
+
+  async function login(username: string, password: string): Promise<void> {
+    try {
+      const { data, error } = await api.POST('/auth/login', {
+        body: { username, password },
+      })
+      if (error) {
+        throw new Error(errorMessage(error))
+      }
+      if (!data) {
+        throw new Error('登录失败，请稍后重试')
+      }
+      session.value = {
+        token: data.access_token,
+        expiresAt: data.expires_at,
+        username: data.username,
+        role: data.role,
+      }
+      persist()
+      scheduleExpiry()
+    } catch (error) {
+      throw new Error(errorMessage(error))
+    }
+  }
+
+  scheduleExpiry()
+
+  return { user, token, isLoggedIn, canOperate, login, logout }
 })

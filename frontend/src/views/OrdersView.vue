@@ -7,6 +7,8 @@ import type { components } from '@/api/schema'
 import ImportOrdersButton from '@/components/ImportOrdersButton.vue'
 import TrackingDrawer from '@/components/TrackingDrawer.vue'
 import { MERCHANT_CODE } from '@/config'
+import { useAuthStore } from '@/stores/auth'
+import { openLabelPdf } from '@/utils/download'
 import {
   ORDER_STATUS_LABELS,
   orderStatusLabel,
@@ -28,6 +30,7 @@ const PAGE_SIZES = [10, 20, 50]
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 
 const status = ref<'' | OrderStatus>('')
 const keyword = ref('')
@@ -230,7 +233,7 @@ function openLabel(order: OrderOut): void {
   if (!shipment) {
     return
   }
-  window.open(`/api/shipments/${shipment.id}/label.pdf`, '_blank', 'noopener')
+  void openLabelPdf(shipment.id)
 }
 
 function openTracking(order: OrderOut): void {
@@ -342,7 +345,20 @@ onBeforeUnmount(() => {
           width="110"
         >
           <template #default="{ row }">
+            <router-link
+              v-if="row.shipment"
+              :to="{ name: 'shipment-detail', params: { id: row.shipment.id } }"
+              class="detail-link"
+            >
+              <el-tag
+                :type="orderStatusTagType(orderStatus(row))"
+                size="small"
+              >
+                {{ orderStatusLabel(orderStatus(row)) }}
+              </el-tag>
+            </router-link>
             <el-tag
+              v-else
               :type="orderStatusTagType(orderStatus(row))"
               size="small"
             >
@@ -363,7 +379,14 @@ onBeforeUnmount(() => {
           min-width="150"
         >
           <template #default="{ row }">
-            {{ trackingText(row) }}
+            <router-link
+              v-if="row.shipment?.tracking_number"
+              :to="{ name: 'shipment-detail', params: { id: row.shipment.id } }"
+              class="detail-link"
+            >
+              {{ trackingText(row) }}
+            </router-link>
+            <span v-else>—</span>
           </template>
         </el-table-column>
         <el-table-column
@@ -382,12 +405,14 @@ onBeforeUnmount(() => {
           <template #default="{ row }">
             <template v-if="!row.shipment">
               <el-button
+                v-if="auth.canOperate"
                 link
                 type="primary"
                 @click="startShipment(row)"
               >
                 比价出单
               </el-button>
+              <span v-else>—</span>
             </template>
             <template v-else-if="isCreated(row)">
               <el-button
@@ -448,6 +473,13 @@ onBeforeUnmount(() => {
 }
 .orders-table {
   margin-top: 16px;
+}
+.detail-link {
+  color: var(--el-color-primary);
+  text-decoration: none;
+}
+.detail-link:hover {
+  text-decoration: underline;
 }
 .pagination {
   display: flex;

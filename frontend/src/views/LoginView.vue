@@ -86,9 +86,19 @@ async function submit() {
           登录
         </el-button>
       </el-form>
-      <p class="hint">
-        演示账号：viewer（只读）、operator（操作员），密码 demo。第 3 周换成后端 JWT 登录。
-      </p>
+      <div class="hint">
+        <p class="hint-title">
+          演示账号（密码均为 demo）
+        </p>
+        <ul>
+          <li>
+            <code>viewer / demo</code>：只读，可查看订单、轨迹和异常看板，不能出单、导入或处理告警
+          </li>
+          <li>
+            <code>operator / demo</code>：操作员，可出单、导入订单、确认改用、人工核实和标记告警已解决
+          </li>
+        </ul>
+      </div>
     </el-card>
   </div>
 </template>
@@ -119,5 +129,17 @@ async function submit() {
   margin: 16px 0 0;
   color: var(--el-text-color-secondary);
   font-size: 12px;
+}
+.hint-title {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.hint ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.hint li {
+  margin-bottom: 4px;
+  line-height: 1.5;
 }
 </style>

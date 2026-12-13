@@ -35,10 +35,16 @@ export const router = createRouter({
           meta: { title: '订单' },
         },
         {
+          path: 'shipments/:id',
+          name: 'shipment-detail',
+          component: () => import('@/views/ShipmentDetailView.vue'),
+          meta: { title: '包裹详情' },
+        },
+        {
           path: 'alerts',
           name: 'alerts',
-          component: () => import('@/views/PlaceholderView.vue'),
-          meta: { title: '异常看板', week: 3 },
+          component: () => import('@/views/AlertsView.vue'),
+          meta: { title: '异常看板' },
         },
       ],
     },

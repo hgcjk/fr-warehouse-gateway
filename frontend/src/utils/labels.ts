@@ -67,6 +67,21 @@ export const TRACKING_STATUS_TAG_TYPES: Record<TrackingStatus, TagType> = {
   delivered: 'success',
 }
 
+/** Exception kinds raised by the tracking rules (app/tracking/rules.py). */
+export type AlertType = components['schemas']['AlertType']
+
+export const ALERT_TYPE_LABELS: Record<AlertType, string> = {
+  stale: '超时未更新',
+  delivery_failed: '派送失败',
+  returned: '退回',
+}
+
+export const ALERT_TYPE_TAG_TYPES: Record<AlertType, TagType> = {
+  stale: 'warning',
+  delivery_failed: 'danger',
+  returned: 'info',
+}
+
 export type DeliveryMode = 'home' | 'pickup'
 
 export const DELIVERY_MODE_LABELS: Record<DeliveryMode, string> = {
@@ -86,6 +101,20 @@ export function orderStatusTagType(status: string | null | undefined): TagType {
     return 'info'
   }
   return ORDER_STATUS_TAG_TYPES[status as OrderStatus] ?? 'info'
+}
+
+export function alertTypeLabel(type: string | null | undefined): string {
+  if (!type) {
+    return '—'
+  }
+  return ALERT_TYPE_LABELS[type as AlertType] ?? type
+}
+
+export function alertTypeTagType(type: string | null | undefined): TagType {
+  if (!type) {
+    return 'info'
+  }
+  return ALERT_TYPE_TAG_TYPES[type as AlertType] ?? 'info'
 }
 
 export function trackingStatusLabel(status: string | null | undefined): string {

@@ -2,6 +2,8 @@ import { ElMessage } from 'element-plus'
 import createClient from 'openapi-fetch'
 import type { Middleware } from 'openapi-fetch'
 
+import { router } from '@/router'
+import { useAuthStore } from '@/stores/auth'
 import type { paths } from './schema'
 
 /**
@@ -55,10 +57,26 @@ export function errorMessage(error: unknown): string {
   return '请求失败'
 }
 
-/** Every failure is surfaced here; the health badge reports its own state. */
+/** Attach the JWT of the logged-in user to every request when there is one. */
+const authHeader: Middleware = {
+  onRequest({ request }) {
+    const auth = useAuthStore()
+    if (auth.token !== '') {
+      request.headers.set('Authorization', `Bearer ${auth.token}`)
+    }
+    return request
+  },
+}
+
+/**
+ * Every failure is surfaced here; the health badge reports its own state and the
+ * login page shows its own validation errors.
+ */
+let redirectingToLogin = false
+
 const errorToast: Middleware = {
   async onResponse({ response, schemaPath }) {
-    if (response.ok || schemaPath === '/health') {
+    if (response.ok || schemaPath === '/health' || schemaPath === '/auth/login') {
       return
     }
     let payload: unknown = null
@@ -67,14 +85,36 @@ const errorToast: Middleware = {
     } catch {
       payload = null
     }
+
+    if (response.status === 401) {
+      const auth = useAuthStore()
+      auth.logout()
+      if (!redirectingToLogin) {
+        redirectingToLogin = true
+        ElMessage.error('登录已过期，请重新登录')
+        const current = router.currentRoute.value
+        const redirect = current.path === '/login' ? null : current.fullPath
+        void router.replace({
+          path: '/login',
+          query: redirect === null ? {} : { redirect },
+        })
+        window.setTimeout(() => {
+          redirectingToLogin = false
+        }, 1000)
+      }
+      return
+    }
+
+    // A 403 carries the backend's "forbidden" message, which errorMessage() keeps.
     ElMessage.error(errorMessage(payload))
   },
   onError({ schemaPath }) {
-    if (schemaPath === '/health') {
+    if (schemaPath === '/health' || schemaPath === '/auth/login') {
       return
     }
     ElMessage.error('无法连接后端')
   },
 }
 
+api.use(authHeader)
 api.use(errorToast)

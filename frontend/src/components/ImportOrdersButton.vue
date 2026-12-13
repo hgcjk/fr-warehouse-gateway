@@ -59,30 +59,22 @@ async function handleFileChange(uploadFile: UploadFile): Promise<void> {
 </script>
 
 <template>
-  <el-tooltip
-    :disabled="auth.canOperate"
-    content="只读账号不能导入订单"
-    placement="top"
+  <el-upload
+    v-if="auth.canOperate"
+    ref="uploadRef"
+    :auto-upload="false"
+    :show-file-list="false"
+    :disabled="importing"
+    accept=".csv,text/csv"
+    :on-change="handleFileChange"
   >
-    <span>
-      <el-upload
-        ref="uploadRef"
-        :auto-upload="false"
-        :show-file-list="false"
-        :disabled="!auth.canOperate || importing"
-        accept=".csv,text/csv"
-        :on-change="handleFileChange"
-      >
-        <el-button
-          type="primary"
-          :loading="importing"
-          :disabled="!auth.canOperate"
-        >
-          导入 CSV
-        </el-button>
-      </el-upload>
-    </span>
-  </el-tooltip>
+    <el-button
+      type="primary"
+      :loading="importing"
+    >
+      导入 CSV
+    </el-button>
+  </el-upload>
 
   <el-dialog
     v-model="dialogVisible"

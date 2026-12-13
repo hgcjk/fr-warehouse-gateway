@@ -5,6 +5,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
 import { MERCHANT_CODE } from '@/config'
+import { useAuthStore } from '@/stores/auth'
+import { openLabelPdf } from '@/utils/download'
 
 type FallbackOptionOut = components['schemas']['FallbackOptionOut']
 type OrderOut = components['schemas']['OrderOut']
@@ -43,6 +45,8 @@ const visible = computed({
   set: (value: boolean) => emit('update:modelValue', value),
 })
 
+const auth = useAuthStore()
+
 const orders = ref<OrderOut[]>([])
 const ordersLoading = ref(false)
 const ordersError = ref('')
@@ -63,9 +67,6 @@ const selectedOrder = computed(
   () => orders.value.find((order) => order.order_ref === selectedOrderRef.value) ?? null,
 )
 const alternatives = computed(() => shipment.value?.alternatives ?? [])
-const labelUrl = computed(() =>
-  shipment.value?.label_url ? `/api${shipment.value.label_url}` : '',
-)
 const canSubmit = computed(() => {
   if (!props.quote || submitting.value || shipment.value !== null) {
     return false
@@ -344,6 +345,12 @@ async function chooseFallback(option: FallbackOptionOut) {
   }
 }
 
+function openLabel() {
+  if (shipment.value !== null) {
+    void openLabelPdf(shipment.value.id)
+  }
+}
+
 watch(
   () => props.modelValue,
   (open) => {
@@ -509,15 +516,13 @@ onBeforeUnmount(cancelPolling)
           出单成功，跟踪号：
           <strong>{{ shipment.tracking_number ?? '—' }}</strong>
         </p>
-        <a
-          v-if="labelUrl"
-          :href="labelUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="label-link"
+        <el-button
+          type="primary"
+          link
+          @click="openLabel"
         >
           打开面单
-        </a>
+        </el-button>
       </div>
 
       <div
@@ -570,6 +575,7 @@ onBeforeUnmount(cancelPolling)
               </template>
             </el-table-column>
             <el-table-column
+              v-if="auth.canOperate"
               label="操作"
               width="100"
             >
@@ -608,7 +614,7 @@ onBeforeUnmount(cancelPolling)
         关闭
       </el-button>
       <el-button
-        v-if="!shipment"
+        v-if="auth.canOperate && !shipment"
         type="primary"
         :loading="submitting"
         :disabled="!canSubmit"
@@ -659,13 +665,6 @@ onBeforeUnmount(cancelPolling)
 }
 .created p {
   margin: 16px 0 8px;
-}
-.label-link {
-  color: var(--el-color-primary);
-  text-decoration: none;
-}
-.label-link:hover {
-  text-decoration: underline;
 }
 .alternatives {
   margin-top: 12px;
