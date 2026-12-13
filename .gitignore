@@ -36,3 +36,8 @@ Thumbs.db
 
 # pytest tmp_path fallback when the system temp dir is not writable
 pytest-of-*/
+
+# Frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
