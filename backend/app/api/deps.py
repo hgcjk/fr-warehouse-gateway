@@ -8,9 +8,13 @@ import httpx
 import redis
 
 from app.carriers.base import CarrierAdapter
+from app.carriers.fallback import FallbackPolicy
 from app.carriers.pickup_cache import RedisPickupCache
 from app.carriers.registry import build_registry
 from app.config import settings
+from app.db.session import SessionLocal
+from app.shipping.quoting import quote_for_request
+from app.shipping.service import ShippingService
 
 _client = httpx.Client()
 
@@ -26,3 +30,16 @@ def get_registry() -> dict[str, CarrierAdapter]:
         settings.pickup_cache_ttl_seconds,
     )
     return build_registry(settings, _client, pickup_cache=cache)
+
+
+def get_shipping_service() -> ShippingService:
+    """ShippingService backed by the app session factory and the carrier registry."""
+    return ShippingService(
+        SessionLocal,
+        get_registry(),
+        quoter=quote_for_request,
+        fallback_policy=FallbackPolicy(
+            max_extra_eur=settings.fallback_max_extra_eur,
+            max_extra_ratio=settings.fallback_max_extra_ratio,
+        ),
+    )

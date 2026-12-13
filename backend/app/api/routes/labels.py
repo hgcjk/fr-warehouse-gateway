@@ -1,1 +1,1 @@
-"""出单与面单 PDF 下载，调用 shipping 模块（模块 2）。"""
+# 面单 PDF 的下载在 shipments 路由中实现（app/api/routes/shipments.py）。

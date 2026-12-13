@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     # Time zone used for the default quote date.
     business_timezone: str = "Europe/Paris"
 
+    # Sender (warehouse) address printed on shipping labels.
+    warehouse_name: str = "Entrepot Demo"
+    warehouse_company: str = "ENTREPOT DEMO"
+    warehouse_line1: str = "12 rue des Docks"
+    warehouse_postcode: str = "93200"
+    warehouse_city: str = "Saint-Denis"
+    warehouse_phone: str = "0102030405"
+
     # Carriers (ADR 0003). In v1 label creation goes to the local mock services.
     colissimo_base_url: str = "http://localhost:8081"
     colissimo_contract_number: str = ""

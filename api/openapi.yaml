@@ -163,6 +163,203 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /shipments:
+    post:
+      tags:
+      - shipments
+      summary: Create a shipment and its label
+      operationId: create_shipment_shipments_post
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentCreate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentOut'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /shipments/{shipment_id}:
+    get:
+      tags:
+      - shipments
+      summary: Get a shipment
+      operationId: get_shipment_shipments__shipment_id__get
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Shipment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentOut'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /shipments/{shipment_id}/confirm-fallback:
+    post:
+      tags:
+      - shipments
+      summary: Confirm a fallback channel for a failed shipment
+      operationId: confirm_fallback_shipments__shipment_id__confirm_fallback_post
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Shipment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FallbackConfirm'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentOut'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /shipments/{shipment_id}/resolve:
+    post:
+      tags:
+      - shipments
+      summary: Settle an unknown shipment by looking the label up
+      operationId: resolve_unknown_shipments__shipment_id__resolve_post
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Shipment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentOut'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /shipments/{shipment_id}/label.pdf:
+    get:
+      tags:
+      - shipments
+      summary: Download the label PDF
+      operationId: download_label_shipments__shipment_id__label_pdf_get
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Shipment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /pickup-points:
     get:
       tags:
@@ -312,6 +509,55 @@ components:
       - code
       - message
       title: ErrorResponse
+    FallbackConfirm:
+      properties:
+        carrier:
+          type: string
+          maxLength: 32
+          minLength: 1
+          title: Carrier
+        service:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Service
+      type: object
+      required:
+      - carrier
+      - service
+      title: FallbackConfirm
+    FallbackOptionOut:
+      properties:
+        carrier:
+          type: string
+          title: Carrier
+        service:
+          type: string
+          title: Service
+        service_name:
+          type: string
+          title: Service Name
+        delivery_mode:
+          type: string
+          enum:
+          - home
+          - pickup
+          title: Delivery Mode
+        price_eur:
+          type: string
+          title: Price Eur
+        extra_eur:
+          type: string
+          title: Extra Eur
+      type: object
+      required:
+      - carrier
+      - service
+      - service_name
+      - delivery_mode
+      - price_eur
+      - extra_eur
+      title: FallbackOptionOut
     HTTPValidationError:
       properties:
         detail:
@@ -765,6 +1011,130 @@ components:
       - available
       - unavailable
       title: QuoteResponse
+    ShipmentCreate:
+      properties:
+        merchant_code:
+          type: string
+          maxLength: 32
+          minLength: 1
+          title: Merchant Code
+        order_ref:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Order Ref
+        carrier:
+          type: string
+          maxLength: 32
+          minLength: 1
+          title: Carrier
+        service:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Service
+        pickup_point_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pickup Point Id
+      type: object
+      required:
+      - merchant_code
+      - order_ref
+      - carrier
+      - service
+      title: ShipmentCreate
+    ShipmentOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        order_ref:
+          type: string
+          title: Order Ref
+        reference:
+          type: string
+          title: Reference
+        carrier:
+          type: string
+          title: Carrier
+        service:
+          type: string
+          title: Service
+        status:
+          type: string
+          enum:
+          - pending
+          - creating
+          - created
+          - failed
+          - unknown
+          title: Status
+        tracking_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tracking Number
+        price_eur:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Price Eur
+        attempts:
+          type: integer
+          title: Attempts
+        fallback_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fallback Reason
+        last_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Error
+        tracking_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tracking Status
+        alternatives:
+          items:
+            $ref: '#/components/schemas/FallbackOptionOut'
+          type: array
+          title: Alternatives
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        label_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Label Url
+      type: object
+      required:
+      - id
+      - order_ref
+      - reference
+      - carrier
+      - service
+      - status
+      - tracking_number
+      - price_eur
+      - attempts
+      - fallback_reason
+      - last_error
+      - tracking_status
+      - created_at
+      - updated_at
+      - label_url
+      title: ShipmentOut
     ShipmentSummary:
       properties:
         id:

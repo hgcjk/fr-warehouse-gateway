@@ -7,6 +7,7 @@
 ### Added
 - 模块 2 出单幂等（`app/shipping/`）：状态机（非法转换抛 `InvalidTransition`）；请求指纹、参考号 `OW-<商户>-<订单号>`；`INSERT ... ON CONFLICT DO NOTHING` 抢占出单权，同业务键或同 `Idempotency-Key`（24 小时）不同内容抛 `IdempotencyConflict`；`ShippingService`：抢到的请求调渠道，没抢到的读结果或短轮询等待，`unknown` 用 `SELECT ... FOR UPDATE SKIP LOCKED` 保证只有一个请求先查后补，确认没有才用同一参考号重试，单票最多调用渠道 3 次后转人工。
 - Mondial Relay 自提点查询（`WSI4_PointRelais_Recherche`，解析坐标与营业时间）和 `GET /pickup-points`（经限速与 Redis 缓存）；模拟服务支持自提点查询；`scripts/probe_mondial_relay.py` 实测正式接口：公开测试凭证 BDTEST12、BDTEST13 均返回 STAT 95，v1 自提点用模拟服务。
+- 出单接口：`POST /shipments`（可带 `Idempotency-Key`，新建 201、已存在 200、处理中或待核实 202、冲突 409）、`GET /shipments/{id}`、`POST /shipments/{id}/confirm-fallback`、`POST /shipments/{id}/resolve`；PDF 面单 `GET /shipments/{id}/label.pdf`（100×150 mm，Code128 条码）。发件仓地址走配置。
 - 模块 3 渠道降级（`app/carriers/fallback.py`）接入出单：渠道重试用尽后只在同派送方式内找最便宜的备选，差价 ≤ 1 € 或 ≤ 10% 自动切换（新渠道用新参考号 `-F1`，记录原因），超阈值返回备选让用户确认（`retry_with`）；永久错误和结果未知不降级，每票只自动降级一次。阈值可配置。
 - 订单导入与列表：`POST /orders/import`（JSON）、`POST /orders/import.csv`（CSV，可带 BOM，坏行单独报告）、`GET /orders`（按出单状态、关键字过滤，分页）；`scripts/seed_demo.py` 与 `fixtures/orders/demo_orders.csv` 一键造演示商户和 10 条订单。
 - 统一错误体 `ErrorResponse {code, message, details}`：HTTP 错误、参数校验错误、未捕获异常都按它返回。
