@@ -11,7 +11,7 @@
 | id | bigint PK | |
 | code | varchar(32) **唯一** | 商户代码，如 `DEMO` |
 | name | varchar(200) | |
-| api_key_hash | varchar(128) | 商户接口 API Key 的哈希（不存明文） |
+| api_key_hash | varchar(128) | 商户接口 API Key 的 SHA-256 十六进制哈希（不存明文，明文只在创建/轮换时返回一次） |
 | created_at | timestamptz | |
 
 ### users 后台用户
@@ -20,8 +20,11 @@
 | id | bigint PK | |
 | username | varchar(64) **唯一** | |
 | password_hash | varchar(255) | |
-| role | varchar(16) | `viewer` / `operator` |
+| role | varchar(16) | `viewer` / `operator` / `admin` |
 | created_at | timestamptz | |
+
+`admin` 拥有 `operator` 的全部权限，并可管理用户和商户（`/users`、`POST /merchants`、`/merchants/{code}/rotate-key`）。
+启动时把 `DEMO_USERS` 中不存在的账号插入本表，并按 `BOOTSTRAP_ADMIN` 确保至少有一个管理员；已存在的用户不会被覆盖。
 
 ### orders 订单（CSV / JSON 导入）
 | 列 | 类型 | 说明 |

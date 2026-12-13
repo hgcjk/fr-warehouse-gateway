@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -5,19 +6,23 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 
 from app import __version__
 from app.api.routes import (
     alerts,
     auth,
     dashboard,
+    merchants,
     orders,
     pickup_points,
     quotes,
     shipments,
     tariffs,
     tracking,
+    users,
 )
+from app.api.routes.auth import bootstrap_users
 from app.carriers.laposte_suivi import LaPosteSuiviClient
 from app.config import check_production_secret, settings
 from app.core.errors import install_error_handlers
@@ -27,12 +32,22 @@ from app.jobs.scheduler import build_scheduler
 from app.tracking.alerts import AlertEvaluator
 from app.tracking.poller import TrackingPoller
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Validate the auth config, then start the tracking poll when enabled."""
+    """Validate the auth config, bootstrap users, then start the tracking poll."""
     configure_logging(settings.log_level, settings.log_json)
     check_production_secret(settings)
+    try:
+        with SessionLocal() as session:
+            bootstrap_users(session)
+            session.commit()
+    except SQLAlchemyError:
+        # Tests and local tooling may start the app before PostgreSQL is ready;
+        # login still falls back to DEMO_USERS in that case.
+        logger.warning("Skipping auth user bootstrap: database unavailable", exc_info=True)
     scheduler = None
     http_client = None
     if settings.enable_scheduler:
@@ -87,6 +102,8 @@ app.include_router(alerts.router)
 app.include_router(pickup_points.router)
 app.include_router(dashboard.router)
 app.include_router(tariffs.router)
+app.include_router(merchants.router)
+app.include_router(users.router)
 
 
 class HealthResponse(BaseModel):

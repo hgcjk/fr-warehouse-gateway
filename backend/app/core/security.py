@@ -26,10 +26,11 @@ class InvalidToken(Exception):
 
 
 class Role(StrEnum):
-    """Admin roles: read-only viewer and operator."""
+    """Admin roles: read-only viewer, operator and administrator."""
 
     VIEWER = "viewer"
     OPERATOR = "operator"
+    ADMIN = "admin"
 
 
 @dataclass(frozen=True)
@@ -138,3 +139,13 @@ def verify_password(password: str, stored: str) -> bool:
         "sha256", password.encode("utf-8"), salt, iterations
     )
     return hmac.compare_digest(actual, expected)
+
+
+def generate_api_key() -> str:
+    """Return a new merchant API key: ``ow_`` plus 32 random bytes."""
+    return f"ow_{secrets.token_urlsafe(32)}"
+
+
+def hash_api_key(api_key: str) -> str:
+    """Hash an API key with SHA-256 (hex), matching ``merchants.api_key_hash``."""
+    return hashlib.sha256(api_key.encode("utf-8")).hexdigest()

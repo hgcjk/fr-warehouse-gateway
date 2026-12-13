@@ -1,4 +1,4 @@
-"""Login, JWT roles, API keys and protected routes (T012)."""
+"""Login, JWT roles, API keys and protected routes (T012/T022)."""
 
 from __future__ import annotations
 
@@ -6,13 +6,16 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import sessionmaker
 
 from app.api.routes.auth import reset_login_limiter
 from app.config import settings
 from app.core.security import decode_jwt, encode_jwt
+from app.db.session import get_session
 from app.main import app
 
-pytestmark = pytest.mark.real_auth
+pytestmark = [pytest.mark.pg, pytest.mark.real_auth]
 
 client = TestClient(app)
 
@@ -43,6 +46,29 @@ def _reset_limiter():
     reset_login_limiter()
     yield
     reset_login_limiter()
+
+
+@pytest.fixture(autouse=True)
+def _database(pg_engine):
+    """Point the app at the test database and start from an empty users table."""
+    session_factory = sessionmaker(bind=pg_engine, expire_on_commit=False)
+
+    def override_get_session():
+        with session_factory() as session:
+            yield session
+
+    def truncate_users() -> None:
+        with session_factory() as session:
+            session.execute(text("TRUNCATE users RESTART IDENTITY CASCADE"))
+            session.commit()
+
+    truncate_users()
+    app.dependency_overrides[get_session] = override_get_session
+    try:
+        yield
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+        truncate_users()
 
 
 def login(username: str = "operator", password: str = "demo"):

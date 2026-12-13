@@ -85,9 +85,14 @@ class Settings(BaseSettings):
     # Change the secret (long random string) in production.
     jwt_secret: str = DEFAULT_JWT_SECRET
     jwt_ttl_minutes: int = 480
-    # Demo accounts, "username:password:role" separated by commas. Hashed at startup.
+    # Demo accounts, "username:password:role" separated by commas. Inserted at startup
+    # when missing; the same list still backs the login fallback.
     demo_users: str = "viewer:demo:viewer,operator:demo:operator"
+    # Bootstrap administrator, "username:password"; empty skips creating it.
+    # Change the default password in production.
+    bootstrap_admin: str = "admin:demo"
     # Merchant API keys, "key:merchant_code" separated by commas; empty disables it.
+    # Keys created through POST /merchants live in the database and take precedence.
     merchant_api_keys: str = ""
     # Allowed CORS origins separated by commas; empty disables the middleware.
     cors_origins: str = ""

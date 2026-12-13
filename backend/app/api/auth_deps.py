@@ -8,10 +8,18 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Security
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.core.security import InvalidToken, Principal, Role, decode_jwt
+from app.core.security import (
+    InvalidToken,
+    Principal,
+    Role,
+    decode_jwt,
+    hash_api_key,
+)
+from app.db.session import get_session
 from app.models import Merchant, Shipment
 
 _bearer = HTTPBearer(auto_error=False)
@@ -45,7 +53,18 @@ def _merchant_api_keys() -> list[tuple[str, str]]:
     return pairs
 
 
-def _principal_from_api_key(api_key: str) -> Principal | None:
+def _principal_from_api_key(session: Session, api_key: str) -> Principal | None:
+    """Look the key up in the database, then fall back to configured keys."""
+    digest = hash_api_key(api_key)
+    merchant = session.scalar(
+        select(Merchant).where(Merchant.api_key_hash == digest)
+    )
+    if merchant is not None and hmac.compare_digest(merchant.api_key_hash, digest):
+        return Principal(
+            subject=merchant.code,
+            role=Role.OPERATOR,
+            merchant_code=merchant.code,
+        )
     for configured_key, merchant_code in _merchant_api_keys():
         if hmac.compare_digest(configured_key, api_key):
             return Principal(
@@ -59,6 +78,7 @@ def _principal_from_api_key(api_key: str) -> Principal | None:
 def get_principal(
     bearer: Annotated[HTTPAuthorizationCredentials | None, Security(_bearer)],
     api_key: Annotated[str | None, Security(_api_key)],
+    session: Annotated[Session, Depends(get_session)],
 ) -> Principal:
     """Authenticate a JWT bearer token or a merchant API key."""
     if bearer is not None:
@@ -73,7 +93,7 @@ def get_principal(
         return Principal(subject=subject, role=role)
 
     if api_key:
-        principal = _principal_from_api_key(api_key)
+        principal = _principal_from_api_key(session, api_key)
         if principal is None:
             raise _unauthorized()
         return principal
@@ -91,9 +111,18 @@ def require_viewer(
 def require_operator(
     principal: Annotated[Principal, Depends(get_principal)],
 ) -> Principal:
-    """Writes need an operator; a viewer is rejected with 403."""
-    if principal.role is not Role.OPERATOR:
+    """Writes need an operator or an admin; a viewer is rejected with 403."""
+    if principal.role not in (Role.OPERATOR, Role.ADMIN):
         raise _forbidden("只读账号不能执行此操作")
+    return principal
+
+
+def require_admin(
+    principal: Annotated[Principal, Depends(get_principal)],
+) -> Principal:
+    """User and merchant management need the admin role."""
+    if principal.role is not Role.ADMIN:
+        raise _forbidden("需要管理员权限")
     return principal
 
 
