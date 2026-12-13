@@ -29,6 +29,140 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /orders/import:
+    post:
+      tags:
+      - orders
+      summary: Import orders from JSON
+      operationId: import_orders_orders_import_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderImportRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderImportResult'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /orders/import.csv:
+    post:
+      tags:
+      - orders
+      summary: Import orders from a CSV file
+      operationId: import_orders_csv_orders_import_csv_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_import_orders_csv_orders_import_csv_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderImportResult'
+        '400':
+          description: 请求不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /orders:
+    get:
+      tags:
+      - orders
+      summary: List orders
+      operationId: list_orders_orders_get
+      parameters:
+      - name: merchant_code
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Merchant Code
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - none
+            - pending
+            - creating
+            - created
+            - failed
+            - unknown
+            type: string
+          - type: 'null'
+          title: Status
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /health:
     get:
       tags:
@@ -44,6 +178,21 @@ paths:
                 $ref: '#/components/schemas/HealthResponse'
 components:
   schemas:
+    Body_import_orders_csv_orders_import_csv_post:
+      properties:
+        merchant_code:
+          type: string
+          title: Merchant Code
+        file:
+          type: string
+          format: binary
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - merchant_code
+      - file
+      title: Body_import_orders_csv_orders_import_csv_post
     BreakdownLineOut:
       properties:
         step:
@@ -68,6 +217,24 @@ components:
       - label
       - amount
       title: BreakdownLineOut
+    ErrorResponse:
+      properties:
+        code:
+          type: string
+          title: Code
+        message:
+          type: string
+          title: Message
+        details:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Details
+      type: object
+      required:
+      - code
+      - message
+      title: ErrorResponse
     HTTPValidationError:
       properties:
         detail:
@@ -90,6 +257,222 @@ components:
       - status
       - version
       title: HealthResponse
+    ImportIssue:
+      properties:
+        row:
+          type: integer
+          minimum: 1.0
+          title: Row
+          description: Data row, 1-based
+        order_ref:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Order Ref
+        reason:
+          type: string
+          title: Reason
+      type: object
+      required:
+      - row
+      - reason
+      title: ImportIssue
+    OrderImportRequest:
+      properties:
+        merchant_code:
+          type: string
+          title: Merchant Code
+        orders:
+          items:
+            $ref: '#/components/schemas/OrderIn'
+          type: array
+          maxItems: 1000
+          minItems: 1
+          title: Orders
+      type: object
+      required:
+      - merchant_code
+      - orders
+      title: OrderImportRequest
+    OrderImportResult:
+      properties:
+        created:
+          type: integer
+          title: Created
+        skipped:
+          items:
+            $ref: '#/components/schemas/ImportIssue'
+          type: array
+          title: Skipped
+        errors:
+          items:
+            $ref: '#/components/schemas/ImportIssue'
+          type: array
+          title: Errors
+      type: object
+      required:
+      - created
+      - skipped
+      - errors
+      title: OrderImportResult
+    OrderIn:
+      properties:
+        order_ref:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Order Ref
+        recipient_name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Recipient Name
+        address_line:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Address Line
+        city:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: City
+        postcode:
+          type: string
+          maxLength: 10
+          minLength: 4
+          title: Postcode
+        country:
+          type: string
+          maxLength: 2
+          minLength: 2
+          title: Country
+          default: FR
+        weight_kg:
+          anyOf:
+          - type: number
+            maximum: 1000.0
+            exclusiveMinimum: 0.0
+          - type: string
+          title: Weight Kg
+        length_cm:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Length Cm
+        width_cm:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Width Cm
+        height_cm:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: string
+          - type: 'null'
+          title: Height Cm
+      type: object
+      required:
+      - order_ref
+      - recipient_name
+      - address_line
+      - city
+      - postcode
+      - weight_kg
+      title: OrderIn
+    OrderOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        order_ref:
+          type: string
+          title: Order Ref
+        recipient_name:
+          type: string
+          title: Recipient Name
+        address_line:
+          type: string
+          title: Address Line
+        city:
+          type: string
+          title: City
+        postcode:
+          type: string
+          title: Postcode
+        country:
+          type: string
+          title: Country
+        weight_kg:
+          type: string
+          title: Weight Kg
+        length_cm:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Length Cm
+        width_cm:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Width Cm
+        height_cm:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Height Cm
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        shipment:
+          anyOf:
+          - $ref: '#/components/schemas/ShipmentSummary'
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - order_ref
+      - recipient_name
+      - address_line
+      - city
+      - postcode
+      - country
+      - weight_kg
+      - length_cm
+      - width_cm
+      - height_cm
+      - created_at
+      - shipment
+      title: OrderOut
+    OrderPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/OrderOut'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        page_size:
+          type: integer
+          title: Page Size
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: OrderPage
     QuoteOut:
       properties:
         carrier:
@@ -258,6 +641,39 @@ components:
       - available
       - unavailable
       title: QuoteResponse
+    ShipmentSummary:
+      properties:
+        id:
+          type: integer
+          title: Id
+        status:
+          type: string
+          enum:
+          - pending
+          - creating
+          - created
+          - failed
+          - unknown
+          title: Status
+        carrier:
+          type: string
+          title: Carrier
+        service:
+          type: string
+          title: Service
+        tracking_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tracking Number
+      type: object
+      required:
+      - id
+      - status
+      - carrier
+      - service
+      - tracking_number
+      title: ShipmentSummary
     UnavailableOut:
       properties:
         carrier:

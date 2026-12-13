@@ -1,0 +1,11 @@
+order_ref,recipient_name,address_line,city,postcode,country,weight_kg,length_cm,width_cm,height_cm
+DEMO-0001,Camille Martin,14 rue de la Roquette,Paris,75011,FR,1.250,30.0,20.0,15.0
+DEMO-0002,Lucas Bernard,8 rue de la Part-Dieu,Lyon,69003,FR,2.400,35.0,25.0,20.0
+DEMO-0003,Emma Dubois,21 rue du Vieux Port,Marseille,13001,FR,0.400,,,
+DEMO-0004,Hugo Petit,5 boulevard Sampiero,Ajaccio,20000,FR,3.600,40.0,30.0,25.0
+DEMO-0005,Lea Moreau,12 rue Napoleon,Bastia,20200,FR,5.500,50.0,40.0,30.0
+DEMO-0006,Nathan Roux,3 rue de la Marine,Pointe-a-Pitre,97110,FR,7.800,60.0,40.0,35.0
+DEMO-0007,Chloe Fournier,27 rue Oberkampf,Paris,75011,FR,12.000,,,
+DEMO-0008,Gabriel Girard,9 rue de la Republique,Lyon,69003,FR,1.000,25.0,18.0,12.0
+DEMO-0009,Manon Lambert,17 rue Sainte,Marseille,13001,FR,9.900,55.0,45.0,40.0
+DEMO-0010,Louis Faure,2 rue du Cours,Bastia,20200,FR,2.200,28.0,22.0,16.0
