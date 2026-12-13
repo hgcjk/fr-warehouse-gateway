@@ -10,7 +10,9 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.api.auth_deps import ensure_merchant, require_operator, require_viewer
 from app.core.errors import error_responses
+from app.core.security import Principal
 from app.db.session import get_session
 from app.models.merchant import Merchant
 from app.models.order import Order
@@ -169,13 +171,15 @@ def parse_orders_csv(text: str) -> tuple[list[tuple[int, OrderIn]], list[ImportI
 @router.post(
     "/import",
     response_model=OrderImportResult,
-    responses=error_responses(404, 422),
+    responses=error_responses(401, 403, 404, 422),
     summary="Import orders from JSON",
 )
 def import_orders(
     body: OrderImportRequest,
     session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_operator)],
 ) -> OrderImportResult:
+    ensure_merchant(principal, body.merchant_code)
     merchant = _merchant_or_404(session, body.merchant_code)
     result = import_order_rows(session, merchant.id, list(enumerate(body.orders, start=1)))
     session.commit()
@@ -185,14 +189,16 @@ def import_orders(
 @router.post(
     "/import.csv",
     response_model=OrderImportResult,
-    responses=error_responses(400, 404, 422),
+    responses=error_responses(401, 403, 400, 404, 422),
     summary="Import orders from a CSV file",
 )
 def import_orders_csv(
     merchant_code: Annotated[str, Form()],
     file: Annotated[UploadFile, File()],
     session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_operator)],
 ) -> OrderImportResult:
+    ensure_merchant(principal, merchant_code)
     merchant = _merchant_or_404(session, merchant_code)
     try:
         text = file.file.read().decode("utf-8-sig")
@@ -238,17 +244,19 @@ def _order_out(order: Order, shipment: Shipment | None) -> OrderOut:
 @router.get(
     "",
     response_model=OrderPage,
-    responses=error_responses(422),
+    responses=error_responses(401, 403, 422),
     summary="List orders",
 )
 def list_orders(
     session: Annotated[Session, Depends(get_session)],
     merchant_code: Annotated[str, Query()],
+    principal: Annotated[Principal, Depends(require_viewer)],
     status: Annotated[OrderStatusFilter | None, Query()] = None,
     q: Annotated[str | None, Query()] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> OrderPage:
+    ensure_merchant(principal, merchant_code)
     merchant = session.scalar(select(Merchant).where(Merchant.code == merchant_code))
     if merchant is None:
         return OrderPage(items=[], total=0, page=page, page_size=page_size)

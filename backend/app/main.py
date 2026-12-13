@@ -3,12 +3,13 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app import __version__
-from app.api.routes import alerts, orders, pickup_points, quotes, shipments, tracking
+from app.api.routes import alerts, auth, orders, pickup_points, quotes, shipments, tracking
 from app.carriers.laposte_suivi import LaPosteSuiviClient
-from app.config import settings
+from app.config import check_production_secret, settings
 from app.core.errors import install_error_handlers
 from app.db.session import SessionLocal
 from app.jobs.scheduler import build_scheduler
@@ -18,7 +19,8 @@ from app.tracking.poller import TrackingPoller
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Start the tracking poll only when explicitly enabled (tests keep it off)."""
+    """Validate the auth config, then start the tracking poll when enabled."""
+    check_production_secret(settings)
     scheduler = None
     http_client = None
     if settings.enable_scheduler:
@@ -49,6 +51,15 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Overseas Warehouse Gateway", version=__version__, lifespan=lifespan)
 install_error_handlers(app)
+_cors_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+app.include_router(auth.router)
 app.include_router(quotes.router)
 app.include_router(orders.router)
 app.include_router(shipments.router)

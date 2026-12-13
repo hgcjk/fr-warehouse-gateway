@@ -375,6 +375,32 @@ def test_resolve_alert_endpoint_is_idempotent(client, merchant_id, session_facto
     assert missing.json()["details"] is None
 
 
+def test_manually_resolved_alert_is_not_reopened(client, merchant_id, session_factory):
+    shipment_id = add_shipment(
+        session_factory,
+        merchant_id,
+        order_ref="ALERT-MANUAL-CLOSE",
+        tracking_status=AlertType.DELIVERY_FAILED.value,
+    )
+    assert sync_now(session_factory, shipment_id) == [
+        AlertChange(shipment_id, AlertType.DELIVERY_FAILED, "opened")
+    ]
+    alert_id = alerts_for(session_factory, shipment_id)[0].id
+
+    response = client.post(f"/alerts/{alert_id}/resolve")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["state"] == "resolved"
+    assert body["detail"].startswith("[手动关闭] ")
+
+    # The rule still holds, but a manual close is permanent.
+    assert sync_now(session_factory, shipment_id, NOW + timedelta(hours=1)) == []
+    rows = alerts_for(session_factory, shipment_id)
+    assert len(rows) == 1
+    assert rows[0].state == "resolved"
+    assert rows[0].detail.startswith("[手动关闭] ")
+
+
 def test_tracking_endpoint_returns_events_newest_first(client, merchant_id, session_factory):
     shipment_id = add_shipment(
         session_factory,

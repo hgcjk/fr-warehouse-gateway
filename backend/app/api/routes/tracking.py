@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.auth_deps import require_viewer
 from app.core.errors import error_responses
 from app.db.session import get_session
 from app.models import Shipment, TrackingEvent
@@ -30,7 +31,8 @@ def _shipment_or_404(session: Session, shipment_id: int) -> Shipment:
 @router.get(
     "/{shipment_id}/tracking",
     response_model=TrackingOut,
-    responses=error_responses(404),
+    responses=error_responses(401, 403, 404),
+    dependencies=[Depends(require_viewer)],
     summary="Get the tracking timeline of a shipment",
 )
 def get_tracking(

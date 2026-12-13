@@ -4,6 +4,8 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends
 
+from app.api.auth_deps import require_viewer
+from app.core.errors import error_responses
 from app.rating.service import get_tariffs, quote
 from app.rating.tariffs import ServiceTariff
 from app.schemas.quotes import QuoteOut, QuoteRequest, QuoteResponse, UnavailableOut
@@ -11,7 +13,13 @@ from app.schemas.quotes import QuoteOut, QuoteRequest, QuoteResponse, Unavailabl
 router = APIRouter(tags=["quotes"])
 
 
-@router.post("/quotes", response_model=QuoteResponse, summary="Compare carriers for a parcel")
+@router.post(
+    "/quotes",
+    response_model=QuoteResponse,
+    responses=error_responses(401, 403),
+    dependencies=[Depends(require_viewer)],
+    summary="Compare carriers for a parcel",
+)
 def create_quote(
     body: QuoteRequest, tariffs: tuple[ServiceTariff, ...] = Depends(get_tariffs)
 ) -> QuoteResponse:

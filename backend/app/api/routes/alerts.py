@@ -9,10 +9,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.auth_deps import require_operator, require_viewer
 from app.core.errors import error_responses
 from app.db.session import get_session
 from app.models import Alert, Shipment
 from app.schemas.tracking import AlertOut, AlertPage
+from app.tracking.alerts import MANUAL_CLOSE_PREFIX
 from app.tracking.rules import AlertType
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
@@ -56,7 +58,8 @@ def _shipment_or_404(session: Session, shipment_id: int) -> Shipment:
 @router.get(
     "",
     response_model=AlertPage,
-    responses=error_responses(422),
+    responses=error_responses(401, 403, 422),
+    dependencies=[Depends(require_viewer)],
     summary="List alerts",
 )
 def list_alerts(
@@ -97,7 +100,8 @@ def list_alerts(
 @router.post(
     "/{alert_id}/resolve",
     response_model=AlertOut,
-    responses=error_responses(404),
+    responses=error_responses(401, 403, 404),
+    dependencies=[Depends(require_operator)],
     summary="Resolve an alert by hand",
 )
 def resolve_alert(
@@ -109,6 +113,8 @@ def resolve_alert(
     if alert.state == "open":
         alert.state = "resolved"
         alert.resolved_at = datetime.now(UTC)
+        if not alert.detail.startswith(MANUAL_CLOSE_PREFIX):
+            alert.detail = MANUAL_CLOSE_PREFIX + alert.detail
         session.commit()
         session.refresh(alert)
     return _alert_out(alert, shipment)

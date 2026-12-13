@@ -9,9 +9,11 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.auth_deps import ensure_merchant, require_operator, require_viewer
 from app.api.deps import get_shipping_service
 from app.carriers.base import Address
 from app.core.errors import error_responses
+from app.core.security import Principal
 from app.db.session import get_session
 from app.labels.pdf import render_label
 from app.models.merchant import Merchant
@@ -193,7 +195,7 @@ def _create_status(outcome: ShipmentOutcome) -> int:
 @router.post(
     "",
     response_model=ShipmentOut,
-    responses=error_responses(404, 409, 422),
+    responses=error_responses(401, 403, 404, 409, 422),
     summary="Create a shipment and its label",
 )
 def create_shipment(
@@ -201,8 +203,10 @@ def create_shipment(
     response: Response,
     session: Annotated[Session, Depends(get_session)],
     service: Annotated[ShippingService, Depends(get_shipping_service)],
+    principal: Annotated[Principal, Depends(require_operator)],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> ShipmentOut:
+    ensure_merchant(principal, body.merchant_code)
     merchant = _merchant_or_404(session, body.merchant_code)
     order = _order_or_404(session, merchant.id, body.order_ref)
 
@@ -241,7 +245,8 @@ def create_shipment(
 @router.get(
     "/{shipment_id}",
     response_model=ShipmentOut,
-    responses=error_responses(404),
+    responses=error_responses(401, 403, 404),
+    dependencies=[Depends(require_viewer)],
     summary="Get a shipment",
 )
 def get_shipment(
@@ -254,7 +259,8 @@ def get_shipment(
 @router.post(
     "/{shipment_id}/confirm-fallback",
     response_model=ShipmentOut,
-    responses=error_responses(404, 409, 422),
+    responses=error_responses(401, 403, 404, 409, 422),
+    dependencies=[Depends(require_operator)],
     summary="Confirm a fallback channel for a failed shipment",
 )
 def confirm_fallback(
@@ -279,7 +285,8 @@ def confirm_fallback(
 @router.post(
     "/{shipment_id}/resolve",
     response_model=ShipmentOut,
-    responses=error_responses(404, 409, 422),
+    responses=error_responses(401, 403, 404, 409, 422),
+    dependencies=[Depends(require_operator)],
     summary="Settle an unknown shipment by looking the label up",
 )
 def resolve_unknown(
@@ -300,7 +307,8 @@ def resolve_unknown(
 
 @router.get(
     "/{shipment_id}/label.pdf",
-    responses=error_responses(404, 409),
+    responses=error_responses(401, 403, 404, 409),
+    dependencies=[Depends(require_viewer)],
     summary="Download the label PDF",
 )
 def download_label(

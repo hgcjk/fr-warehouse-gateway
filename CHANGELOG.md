@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Added
+- 登录与角色（ADR 0005）：`POST /auth/login` 签发 HS256 JWT（标准库实现，不引入新依赖）、`GET /auth/me`；只读 `viewer` 与操作员 `operator`，写操作需要操作员；商户 API Key（`X-API-Key`）只能操作本商户；登录按 IP 限流；可选 CORS；生产环境仍用默认 JWT 密钥时拒绝启动。
+
+### Changed
+- 手动关闭的告警不再因条件仍成立而被自动重新打开。
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

@@ -21,6 +21,8 @@ from app.tracking.rules import AlertType, ShipmentSnapshot, evaluate
 
 _OPEN = "open"
 _RESOLVED = "resolved"
+# A hand-resolved alert gets this prefix and is never re-opened automatically.
+MANUAL_CLOSE_PREFIX = "[手动关闭] "
 
 
 @dataclass(frozen=True)
@@ -102,6 +104,10 @@ def sync_alerts(
                     alert = _existing_alert(session, snapshot.shipment_id, alert_type)
                     if alert is not None and alert.state == _OPEN:
                         alert.detail = detail
+                continue
+
+            if alert.state == _RESOLVED and alert.detail.startswith(MANUAL_CLOSE_PREFIX):
+                # A human closed it: keep it closed even if the rule still holds.
                 continue
 
             alert.detail = detail

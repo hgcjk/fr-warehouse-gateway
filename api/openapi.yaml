@@ -4,6 +4,65 @@ info:
   title: Overseas Warehouse Gateway
   version: 0.7.0
 paths:
+  /auth/login:
+    post:
+      tags:
+      - auth
+      summary: Log in and get a JWT
+      operationId: login_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 错误响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /auth/me:
+    get:
+      tags:
+      - auth
+      summary: Get the current principal
+      operationId: me_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
   /quotes:
     post:
       tags:
@@ -23,12 +82,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/QuoteResponse'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: Validation Error
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
   /orders/import:
     post:
       tags:
@@ -48,6 +122,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrderImportResult'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 资源不存在
           content:
@@ -60,6 +146,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
   /orders/import.csv:
     post:
       tags:
@@ -79,6 +168,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrderImportResult'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '400':
           description: 请求不合法
           content:
@@ -97,12 +198,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
   /orders:
     get:
       tags:
       - orders
       summary: List orders
       operationId: list_orders_orders_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
       parameters:
       - name: merchant_code
         in: query
@@ -157,6 +264,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrderPage'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: 请求参数不合法
           content:
@@ -169,6 +288,9 @@ paths:
       - shipments
       summary: Create a shipment and its label
       operationId: create_shipment_shipments_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
       parameters:
       - name: Idempotency-Key
         in: header
@@ -191,6 +313,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ShipmentOut'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 资源不存在
           content:
@@ -215,6 +349,9 @@ paths:
       - shipments
       summary: Get a shipment
       operationId: get_shipment_shipments__shipment_id__get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
       parameters:
       - name: shipment_id
         in: path
@@ -229,6 +366,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ShipmentOut'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 资源不存在
           content:
@@ -247,6 +396,9 @@ paths:
       - shipments
       summary: Confirm a fallback channel for a failed shipment
       operationId: confirm_fallback_shipments__shipment_id__confirm_fallback_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
       parameters:
       - name: shipment_id
         in: path
@@ -267,6 +419,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ShipmentOut'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 资源不存在
           content:
@@ -291,6 +455,9 @@ paths:
       - shipments
       summary: Settle an unknown shipment by looking the label up
       operationId: resolve_unknown_shipments__shipment_id__resolve_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
       parameters:
       - name: shipment_id
         in: path
@@ -305,6 +472,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ShipmentOut'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 资源不存在
           content:
@@ -329,6 +508,9 @@ paths:
       - shipments
       summary: Download the label PDF
       operationId: download_label_shipments__shipment_id__label_pdf_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
       parameters:
       - name: shipment_id
         in: path
@@ -342,6 +524,18 @@ paths:
           content:
             application/json:
               schema: {}
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 资源不存在
           content:
@@ -366,6 +560,9 @@ paths:
       - tracking
       summary: Get the tracking timeline of a shipment
       operationId: get_tracking_shipments__shipment_id__tracking_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
       parameters:
       - name: shipment_id
         in: path
@@ -380,6 +577,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TrackingOut'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 资源不存在
           content:
@@ -398,6 +607,9 @@ paths:
       - alerts
       summary: List alerts
       operationId: list_alerts_alerts_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
       parameters:
       - name: state
         in: query
@@ -442,6 +654,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AlertPage'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: 请求参数不合法
           content:
@@ -454,6 +678,9 @@ paths:
       - alerts
       summary: Resolve an alert by hand
       operationId: resolve_alert_alerts__alert_id__resolve_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
       parameters:
       - name: alert_id
         in: path
@@ -468,6 +695,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AlertOut'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 资源不存在
           content:
@@ -486,6 +725,9 @@ paths:
       - pickup-points
       summary: Find pickup points near a postcode
       operationId: list_pickup_points_pickup_points_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
       parameters:
       - name: carrier
         in: query
@@ -535,6 +777,18 @@ paths:
                 title: Response List Pickup Points Pickup Points Get
         '400':
           description: 请求不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
           content:
             application/json:
               schema:
@@ -804,6 +1058,35 @@ components:
       - row
       - reason
       title: ImportIssue
+    LoginRequest:
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Username
+        password:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Password
+      type: object
+      required:
+      - username
+      - password
+      title: LoginRequest
+    MeResponse:
+      properties:
+        username:
+          type: string
+          title: Username
+        role:
+          $ref: '#/components/schemas/Role'
+      type: object
+      required:
+      - username
+      - role
+      title: MeResponse
     OrderImportRequest:
       properties:
         merchant_code:
@@ -1215,6 +1498,13 @@ components:
       - available
       - unavailable
       title: QuoteResponse
+    Role:
+      type: string
+      enum:
+      - viewer
+      - operator
+      title: Role
+      description: 'Admin roles: read-only viewer and operator.'
     ShipmentCreate:
       properties:
         merchant_code:
@@ -1372,6 +1662,31 @@ components:
       - service
       - tracking_number
       title: ShipmentSummary
+    TokenResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+          default: bearer
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+        username:
+          type: string
+          title: Username
+        role:
+          $ref: '#/components/schemas/Role'
+      type: object
+      required:
+      - access_token
+      - expires_at
+      - username
+      - role
+      title: TokenResponse
     TrackingEventOut:
       properties:
         occurred_at:
@@ -1479,3 +1794,11 @@ components:
       - msg
       - type
       title: ValidationError
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer
+    APIKeyHeader:
+      type: apiKey
+      in: header
+      name: X-API-Key

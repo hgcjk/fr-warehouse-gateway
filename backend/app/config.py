@@ -6,6 +6,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
+DEFAULT_JWT_SECRET = "dev-only-change-me"
+
 
 class Settings(BaseSettings):
     """App settings, read from environment variables or the .env file."""
@@ -60,5 +62,26 @@ class Settings(BaseSettings):
     # Business days without a new event before the "stale" alert opens.
     tracking_stale_business_days: int = 3
 
+    # Authentication (ADR 0005): admin JWT login and merchant API keys.
+    # Change the secret (long random string) in production.
+    jwt_secret: str = DEFAULT_JWT_SECRET
+    jwt_ttl_minutes: int = 480
+    # Demo accounts, "username:password:role" separated by commas. Hashed at startup.
+    demo_users: str = "viewer:demo:viewer,operator:demo:operator"
+    # Merchant API keys, "key:merchant_code" separated by commas; empty disables it.
+    merchant_api_keys: str = ""
+    # Allowed CORS origins separated by commas; empty disables the middleware.
+    cors_origins: str = ""
+    # Failed and successful login attempts allowed per client IP and minute.
+    login_rate_per_minute: int = 10
+
 
 settings = Settings()
+
+
+def check_production_secret(settings: Settings) -> None:
+    """Refuse to start in production with the demo JWT secret."""
+    if settings.app_env == "production" and settings.jwt_secret == DEFAULT_JWT_SECRET:
+        raise RuntimeError(
+            "JWT_SECRET must be changed to a long random string when APP_ENV=production"
+        )

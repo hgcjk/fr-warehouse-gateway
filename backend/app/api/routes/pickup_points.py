@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.api.auth_deps import require_viewer
 from app.api.deps import get_registry
 from app.carriers.base import CarrierAdapter
 from app.carriers.errors import PermanentError, RetryableError
@@ -17,7 +18,8 @@ router = APIRouter(tags=["pickup-points"])
 @router.get(
     "/pickup-points",
     response_model=list[PickupPointOut],
-    responses=error_responses(400, 404, 422, 503),
+    responses=error_responses(400, 401, 403, 404, 422, 503),
+    dependencies=[Depends(require_viewer)],
     summary="Find pickup points near a postcode",
 )
 def list_pickup_points(

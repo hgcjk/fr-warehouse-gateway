@@ -16,9 +16,27 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from alembic import command
+from app.api.auth_deps import get_principal
 from app.config import settings
+from app.core.security import Principal, Role
+from app.main import app
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def _default_principal(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Authenticate API tests as an operator; ``real_auth`` tests keep the real deps."""
+    if request.node.get_closest_marker("real_auth") is not None:
+        yield
+        return
+    app.dependency_overrides[get_principal] = lambda: Principal(
+        "test-operator", Role.OPERATOR, None
+    )
+    try:
+        yield
+    finally:
+        app.dependency_overrides.pop(get_principal, None)
 
 
 @pytest.fixture(scope="session")
