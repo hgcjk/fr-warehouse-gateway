@@ -7,12 +7,13 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
-    UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -20,13 +21,17 @@ from app.db.base import Base, TimestampMixin
 
 
 class ShipmentStatus(StrEnum):
-    """ADR 0002 state machine: pending -> creating -> created | failed | unknown."""
+    """ADR 0002/0006 state machine: pending -> creating -> created | failed | unknown.
+
+    ``created`` and ``failed`` may be cancelled; ``cancelled`` is terminal.
+    """
 
     PENDING = "pending"
     CREATING = "creating"
     CREATED = "created"
     FAILED = "failed"
     UNKNOWN = "unknown"
+    CANCELLED = "cancelled"
 
 
 _STATUSES = ", ".join(f"'{s.value}'" for s in ShipmentStatus)
@@ -35,8 +40,16 @@ _STATUSES = ", ".join(f"'{s.value}'" for s in ShipmentStatus)
 class Shipment(TimestampMixin, Base):
     __tablename__ = "shipments"
     __table_args__ = (
-        # Business idempotency key: INSERT ... ON CONFLICT DO NOTHING relies on it.
-        UniqueConstraint("merchant_id", "order_ref"),
+        # Business idempotency key (ADR 0006): only one non-cancelled shipment per
+        # order; cancelled rows stay as history. INSERT ... ON CONFLICT DO NOTHING
+        # relies on this partial unique index.
+        Index(
+            "uq_shipments_active_order",
+            "merchant_id",
+            "order_ref",
+            unique=True,
+            postgresql_where=text("status <> 'cancelled'"),
+        ),
         CheckConstraint(f"status IN ({_STATUSES})", name="status"),
     )
 
@@ -58,6 +71,8 @@ class Shipment(TimestampMixin, Base):
     # Module 4: unified tracking status of the latest event, and when we last polled it.
     tracking_status: Mapped[str | None] = mapped_column(String(32), index=True)
     last_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set once when the shipment is cancelled (ADR 0006); cancelled_at is immutable.
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

@@ -17,6 +17,7 @@ from app.core.security import Principal
 from app.db.session import get_session
 from app.models import Alert, Merchant, Order, Shipment, ShipmentStatus
 from app.schemas.dashboard import CarrierCount, DashboardSummary, StatusCount
+from app.shipping.idempotency import active_shipment_filter
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -65,6 +66,7 @@ def dashboard_summary(
         .where(
             Shipment.merchant_id == Order.merchant_id,
             Shipment.order_ref == Order.order_ref,
+            active_shipment_filter(),
         )
         .exists()
     )

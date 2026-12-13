@@ -15,6 +15,7 @@ from decimal import Decimal
 import httpx
 
 from app.carriers.errors import (
+    CancelNotSupported,
     CarrierError,
     LookupNotSupportedError,
     PermanentError,
@@ -107,6 +108,15 @@ class CarrierAdapter(ABC):
         Returns None only when the carrier confirms there is no such label.
         """
         raise LookupNotSupportedError(self.code, "lookup by reference is not supported")
+
+    def cancel_label(self, reference: str, tracking_number: str | None) -> None:
+        """Cancel the label at the carrier (ADR 0006).
+
+        The default raises :class:`CancelNotSupported`: a channel without an online
+        cancellation API must be cancelled manually in its back office. Returning
+        normally means the carrier accepted the cancellation.
+        """
+        raise CancelNotSupported(self.code, "online cancellation is not supported")
 
     @abstractmethod
     def track(self, tracking_number: str) -> list[TrackingEvent]:

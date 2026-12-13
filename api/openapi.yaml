@@ -201,6 +201,57 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
+  /orders/{order_id}/shipments:
+    get:
+      tags:
+      - orders
+      summary: List the full shipment history of an order
+      description: Every shipment of the order, newest first, including cancelled history.
+      operationId: list_order_shipments_orders__order_id__shipments_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShipmentOut'
+                title: Response List Order Shipments Orders  Order Id  Shipments Get
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /orders/{order_id}:
     patch:
       tags:
@@ -631,6 +682,71 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /shipments/{shipment_id}/cancel:
+    post:
+      tags:
+      - shipments
+      summary: Cancel a created or failed shipment
+      operationId: cancel_shipment_shipments__shipment_id__cancel_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Shipment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentCancel'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentOut'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 错误响应
           content:
             application/json:
               schema:
@@ -2190,6 +2306,17 @@ components:
       - operator
       title: Role
       description: 'Admin roles: read-only viewer and operator.'
+    ShipmentCancel:
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Reason
+      type: object
+      required:
+      - reason
+      title: ShipmentCancel
     ShipmentCreate:
       properties:
         merchant_code:
@@ -2249,6 +2376,7 @@ components:
           - created
           - failed
           - unknown
+          - cancelled
           title: Status
         tracking_number:
           anyOf:
@@ -2291,6 +2419,12 @@ components:
           type: string
           format: date-time
           title: Updated At
+        cancelled_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Cancelled At
         label_url:
           anyOf:
           - type: string
@@ -2312,6 +2446,7 @@ components:
       - tracking_status
       - created_at
       - updated_at
+      - cancelled_at
       - label_url
       title: ShipmentOut
     ShipmentSummary:

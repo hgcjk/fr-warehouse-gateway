@@ -106,6 +106,12 @@ class GuardedAdapter(CarrierAdapter):
     def find_label(self, reference: str) -> Label | None:
         return self._call("find_label", lambda: self.inner.find_label(reference))
 
+    def cancel_label(self, reference: str, tracking_number: str | None) -> None:
+        self._call(
+            "cancel_label",
+            lambda: self.inner.cancel_label(reference, tracking_number),
+        )
+
     def track(self, tracking_number: str) -> list[TrackingEvent]:
         return self._call("track", lambda: self.inner.track(tracking_number))
 

@@ -133,7 +133,13 @@ class TrackingPoller:
         """
         with self.session_factory() as session:
             shipment = session.get(Shipment, shipment_id)
-            if shipment is None or not shipment.tracking_number:
+            # Cancelled (and any other non-created) shipments are never polled: a
+            # cancelled label may not even exist at the carrier any more (ADR 0006).
+            if (
+                shipment is None
+                or shipment.status != ShipmentStatus.CREATED.value
+                or not shipment.tracking_number
+            ):
                 return 0
             tracking_number = shipment.tracking_number
 

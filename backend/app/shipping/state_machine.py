@@ -1,4 +1,8 @@
-"""Shipment state machine: pending -> creating -> created | failed | unknown (ADR 0002)."""
+"""Shipment state machine: pending -> creating -> created | failed | unknown (ADR 0002).
+
+ADR 0006 adds the terminal ``cancelled`` state: only ``created`` and ``failed``
+shipments may be cancelled.
+"""
 
 from __future__ import annotations
 
@@ -10,9 +14,11 @@ ALLOWED_TRANSITIONS: dict[ShipmentStatus, frozenset[ShipmentStatus]] = {
         {ShipmentStatus.CREATED, ShipmentStatus.FAILED, ShipmentStatus.UNKNOWN}
     ),
     ShipmentStatus.UNKNOWN: frozenset({ShipmentStatus.CREATED, ShipmentStatus.CREATING}),
-    # A failed attempt may be retried when the same request is submitted again.
-    ShipmentStatus.FAILED: frozenset({ShipmentStatus.CREATING}),
-    ShipmentStatus.CREATED: frozenset(),
+    # A failed attempt may be retried when the same request is submitted again,
+    # or cancelled without touching the carrier.
+    ShipmentStatus.FAILED: frozenset({ShipmentStatus.CREATING, ShipmentStatus.CANCELLED}),
+    ShipmentStatus.CREATED: frozenset({ShipmentStatus.CANCELLED}),
+    ShipmentStatus.CANCELLED: frozenset(),
 }
 
 

@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-ShipmentStatus = Literal["pending", "creating", "created", "failed", "unknown"]
+ShipmentStatus = Literal["pending", "creating", "created", "failed", "unknown", "cancelled"]
 BatchOutcome = Literal[
     "created",
     "existing",
@@ -50,7 +50,12 @@ class ShipmentOut(BaseModel):
     alternatives: list[FallbackOptionOut] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
+    cancelled_at: datetime | None
     label_url: str | None
+
+
+class ShipmentCancel(BaseModel):
+    reason: str = Field(min_length=1, max_length=200)
 
 
 class FallbackConfirm(BaseModel):

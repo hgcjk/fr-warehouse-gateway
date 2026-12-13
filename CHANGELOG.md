@@ -9,6 +9,7 @@
 - 订单纠错 `PATCH /orders/{id}`（仅未出单或运单失败的订单）。
 - 对账导出 `GET /shipments/export.csv`（状态、日期、商户筛选，UTF-8 BOM）。
 - 价目表只读 `GET /tariffs`。
+- 运单作废与重新出单（ADR 0006）：`POST /shipments/{id}/cancel`、`GET /orders/{id}/shipments` 运单历史；同一订单只允许一张有效运单（部分唯一索引），作废的保留为历史，重出参考号加 `-R1`、`-R2`；作废自动关闭告警；适配器新增可选 `cancel_label`。迁移 `adfa6ae3c857`（回退会删除已作废的运单历史）。
 - 批量出单 `POST /shipments/batch`（各自最低价或统一渠道，逐单复用幂等出单，重复提交不重出）与合并面单 `POST /shipments/labels/batch.pdf`（多页 100×150 mm）。
 
 ## [1.1.0] - 2026-12-14

@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.api.auth_deps import ensure_merchant, require_operator, require_viewer
+from app.api.routes.shipments import _shipment_out
 from app.core.errors import error_responses
 from app.core.security import Principal
 from app.db.session import get_session
@@ -27,6 +28,8 @@ from app.schemas.orders import (
     OrderUpdate,
     ShipmentSummary,
 )
+from app.schemas.shipments import ShipmentOut
+from app.shipping.idempotency import active_shipment_filter
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -261,6 +264,30 @@ def _order_out(order: Order, shipment: Shipment | None) -> OrderOut:
     )
 
 
+@router.get(
+    "/{order_id}/shipments",
+    response_model=list[ShipmentOut],
+    responses=error_responses(401, 403, 404),
+    summary="List the full shipment history of an order",
+)
+def list_order_shipments(
+    order_id: int,
+    session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_viewer)],
+) -> list[ShipmentOut]:
+    """Every shipment of the order, newest first, including cancelled history."""
+    order = _order_or_404(session, principal, order_id)
+    shipments = session.scalars(
+        select(Shipment)
+        .where(
+            Shipment.merchant_id == order.merchant_id,
+            Shipment.order_ref == order.order_ref,
+        )
+        .order_by(Shipment.created_at.desc(), Shipment.id.desc())
+    ).all()
+    return [_shipment_out(shipment) for shipment in shipments]
+
+
 @router.patch(
     "/{order_id}",
     response_model=OrderOut,
@@ -278,6 +305,7 @@ def update_order(
         select(Shipment).where(
             Shipment.merchant_id == order.merchant_id,
             Shipment.order_ref == order.order_ref,
+            active_shipment_filter(),
         )
     )
     if shipment is not None and shipment.status != ShipmentStatus.FAILED.value:
@@ -321,6 +349,7 @@ def list_orders(
     shipment_join = and_(
         Shipment.merchant_id == Order.merchant_id,
         Shipment.order_ref == Order.order_ref,
+        active_shipment_filter(),
     )
     conditions = [Order.merchant_id == merchant.id]
     if status is not None:

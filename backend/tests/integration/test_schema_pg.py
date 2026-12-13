@@ -39,9 +39,11 @@ def test_runs_on_postgresql(pg_session):
 
 
 def test_on_conflict_do_nothing_keeps_one_shipment(pg_session, merchant):
+    # ADR 0006: the business key is a partial unique index, so the conflict target
+    # must stay unspecified (claim() does the same).
     stmt = (
         insert(Shipment)
-        .on_conflict_do_nothing(index_elements=["merchant_id", "order_ref"])
+        .on_conflict_do_nothing()
         .returning(Shipment.id)
     )
     first = pg_session.execute(stmt.values(**shipment_values(merchant.id))).scalar()
@@ -52,6 +54,32 @@ def test_on_conflict_do_nothing_keeps_one_shipment(pg_session, merchant):
     assert second is None  # the loser gets no row back and must read the winner's result
     count = pg_session.scalar(select(func.count()).select_from(Shipment))
     assert count == 1
+
+
+def test_two_active_shipments_for_one_order_are_rejected(pg_session, merchant):
+    pg_session.add(Shipment(**shipment_values(merchant.id)))
+    pg_session.flush()
+
+    pg_session.add(Shipment(**shipment_values(merchant.id, reference="REF-2")))
+    with pytest.raises(IntegrityError):
+        pg_session.flush()
+
+
+def test_cancelled_and_active_shipments_can_coexist(pg_session, merchant):
+    pg_session.add(
+        Shipment(
+            **shipment_values(
+                merchant.id,
+                status=ShipmentStatus.CANCELLED.value,
+            )
+        )
+    )
+    pg_session.flush()
+    pg_session.add(Shipment(**shipment_values(merchant.id, reference="REF-2")))
+    pg_session.flush()
+
+    count = pg_session.scalar(select(func.count()).select_from(Shipment))
+    assert count == 2
 
 
 def test_same_order_ref_allowed_for_another_merchant(pg_session, merchant):

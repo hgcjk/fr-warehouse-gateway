@@ -47,6 +47,14 @@ class LookupNotSupportedError(PermanentError):
     """The carrier cannot look a label up by our reference; an unknown outcome needs a human."""
 
 
+class CancelNotSupported(PermanentError):
+    """The carrier has no online cancellation API; cancel the label in its back office.
+
+    ADR 0006 still lets us mark the shipment cancelled locally, but records a note
+    that a human must cancel the real label in the carrier's portal.
+    """
+
+
 class UnknownOutcomeError(CarrierError):
     """The create-label request was sent but no answer came back (read timeout).
 

@@ -23,6 +23,7 @@ from app.api.auth_deps import (
 )
 from app.api.deps import get_shipping_service
 from app.carriers.base import Address
+from app.carriers.errors import CarrierError
 from app.config import settings
 from app.core.errors import error_responses
 from app.core.security import Principal
@@ -42,6 +43,7 @@ from app.schemas.shipments import (
     BatchSummary,
     FallbackConfirm,
     FallbackOptionOut,
+    ShipmentCancel,
     ShipmentCreate,
     ShipmentOut,
 )
@@ -222,6 +224,7 @@ def _shipment_out(
         alternatives=list(alternatives),
         created_at=shipment.created_at,
         updated_at=shipment.updated_at,
+        cancelled_at=shipment.cancelled_at,
         label_url=(
             f"/shipments/{shipment.id}/label.pdf"
             if shipment.status == ShipmentStatus.CREATED.value
@@ -234,6 +237,9 @@ def _create_status(outcome: ShipmentOutcome) -> int:
     if outcome.status is ShipmentStatus.CREATED:
         return 201 if outcome.created_now else 200
     if outcome.status is ShipmentStatus.FAILED:
+        return 200
+    if outcome.status is ShipmentStatus.CANCELLED:
+        # Old Idempotency-Key replay: the cancelled row is a settled outcome.
         return 200
     return 202
 
@@ -330,6 +336,9 @@ def _batch_outcome_item(
         kind = "created" if outcome.created_now else "existing"
     elif outcome.status is ShipmentStatus.FAILED:
         kind = "needs_confirmation" if outcome.alternatives else "failed"
+    elif outcome.status is ShipmentStatus.CANCELLED:
+        # Replaying a batch key after a cancellation returns the cancelled row.
+        kind = "existing"
     else:
         kind = "pending"
     shipment = _shipment_or_404(session, outcome.shipment_id)
@@ -659,6 +668,35 @@ def get_shipment(
             # the shipment detail.
             logger.exception("Could not recompute alternatives for shipment %s", shipment_id)
     return _shipment_out(shipment, alternatives)
+
+
+@router.post(
+    "/{shipment_id}/cancel",
+    response_model=ShipmentOut,
+    responses=error_responses(401, 403, 404, 409, 502),
+    summary="Cancel a created or failed shipment",
+)
+def cancel_shipment(
+    shipment_id: int,
+    body: ShipmentCancel,
+    session: Annotated[Session, Depends(get_session)],
+    service: Annotated[ShippingService, Depends(get_shipping_service)],
+    principal: Annotated[Principal, Depends(require_operator)],
+) -> ShipmentOut:
+    shipment = ensure_shipment_access(session, principal, shipment_id)
+    try:
+        service.cancel(shipment_id, body.reason)
+    except InvalidTransition as exc:
+        raise _error(
+            409,
+            "not_cancellable",
+            "只有已出单或出单失败的运单才能作废",
+        ) from exc
+    except CarrierError as exc:
+        raise _error(502, "carrier_error", f"渠道作废失败：{exc.message}") from exc
+
+    session.refresh(shipment)
+    return _shipment_out(shipment)
 
 
 @router.post(

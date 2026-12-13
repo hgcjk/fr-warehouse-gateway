@@ -13,6 +13,8 @@ LEGAL = {
     (ShipmentStatus.UNKNOWN, ShipmentStatus.CREATED),
     (ShipmentStatus.UNKNOWN, ShipmentStatus.CREATING),
     (ShipmentStatus.FAILED, ShipmentStatus.CREATING),
+    (ShipmentStatus.FAILED, ShipmentStatus.CANCELLED),
+    (ShipmentStatus.CREATED, ShipmentStatus.CANCELLED),
 }
 
 
@@ -29,5 +31,11 @@ def test_every_transition_pair(source, target):
         assert ShipmentStatus(shipment.status) is source
 
 
-def test_created_has_no_outgoing_transition():
-    assert ALLOWED_TRANSITIONS[ShipmentStatus.CREATED] == frozenset()
+def test_created_only_goes_to_cancelled():
+    assert ALLOWED_TRANSITIONS[ShipmentStatus.CREATED] == frozenset(
+        {ShipmentStatus.CANCELLED}
+    )
+
+
+def test_cancelled_is_terminal():
+    assert ALLOWED_TRANSITIONS[ShipmentStatus.CANCELLED] == frozenset()

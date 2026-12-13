@@ -47,7 +47,7 @@
 | order_id | FK → orders，可空 | |
 | reference | varchar(40) **唯一** | 发给渠道的参考号，所有重试不变 |
 | carrier / service | varchar(32) / varchar(64) | |
-| status | varchar(16) | `pending` / `creating` / `created` / `failed` / `unknown` |
+| status | varchar(16) | `pending` / `creating` / `created` / `failed` / `unknown` / `cancelled` |
 | tracking_number | varchar(64)，可空 | |
 | price_eur | numeric(10,2)，可空 | 出单时的报价 |
 | idempotency_key | varchar(128)，可空 | 客户端 `Idempotency-Key` |
@@ -57,11 +57,14 @@
 | last_error | text，可空 | |
 | tracking_status | varchar(32)，可空，索引 | 模块 4：最新轨迹事件的内部统一状态 |
 | last_polled_at | timestamptz，可空 | 上次轮询轨迹的时间（轮询分档用） |
+| cancelled_at | timestamptz，可空 | 作废时间；作废后不再轮询轨迹、不再评估告警（ADR 0006） |
 | created_at / updated_at | timestamptz | |
 
 约束与索引：
-- `UNIQUE (merchant_id, order_ref)`：出单业务键，`INSERT ... ON CONFLICT DO NOTHING` 依赖它。
-- `UNIQUE (reference)`。
+- `UNIQUE (merchant_id, order_ref) WHERE status <> 'cancelled'`（部分唯一索引
+  `uq_shipments_active_order`）：出单业务键，任一时刻每张订单最多一张有效运单；
+  作废的行保留为历史。`INSERT ... ON CONFLICT DO NOTHING` 依赖它（ADR 0006）。
+- `UNIQUE (reference)`：全局唯一；作废后重出用 `-R1`、`-R2`… 区分。
 - 索引 `(idempotency_key)`、`(status)`。
 
 ### tracking_events 轨迹事件

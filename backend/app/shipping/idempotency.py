@@ -1,9 +1,13 @@
 """Idempotency helpers: request fingerprints, references and the shipment claim.
 
 The business key ``(merchant_id, order_ref)`` decides who may call the carrier;
-``INSERT ... ON CONFLICT DO NOTHING`` is the concurrency guard. The optional
-``Idempotency-Key`` is a secondary key, scoped to one merchant and kept for 24
-hours. Neither function commits: the caller owns the transaction.
+``INSERT ... ON CONFLICT DO NOTHING`` is the concurrency guard. ADR 0006 makes the
+business key a partial unique index that ignores cancelled history, so every
+"current shipment for this order" query must use :func:`active_shipment_filter`.
+The optional ``Idempotency-Key`` is a secondary key, scoped to one merchant and
+kept for 24 hours; replaying an old key after a cancellation returns the
+cancelled shipment instead of reissuing. Neither function commits: the caller
+owns the transaction.
 """
 
 from __future__ import annotations
@@ -15,14 +19,23 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models.shipment import Shipment
+from app.models.shipment import Shipment, ShipmentStatus
 
 IDEMPOTENCY_KEY_TTL = timedelta(hours=24)
 MAX_REFERENCE_LENGTH = 40
+
+
+def active_shipment_filter() -> ColumnElement[bool]:
+    """SQL condition that matches the current (non-cancelled) shipment of an order.
+
+    A cancelled row is history: it must never participate in business-key lookups,
+    order joins, pending-order counts or any other "current shipment" query.
+    """
+    return Shipment.status != ShipmentStatus.CANCELLED.value
 
 
 def _json_default(value: Any) -> str:
@@ -72,6 +85,8 @@ def _find_by_idempotency_key(session: Session, values: dict) -> Shipment | None:
     if key is None:
         return None
     cutoff = datetime.now(UTC) - IDEMPOTENCY_KEY_TTL
+    # Deliberately no active_shipment_filter: ADR 0006 says replaying an old key
+    # after a cancellation returns the cancelled shipment, not a new one.
     return session.execute(
         select(Shipment)
         .where(
@@ -103,9 +118,10 @@ def claim(session: Session, values: dict) -> tuple[Shipment, bool]:
         insert(Shipment)
         .values(**values)
         # No conflict target on purpose: two racing inserts for the same order collide
-        # on both UNIQUE(merchant_id, order_ref) and UNIQUE(reference), and PostgreSQL
-        # may check the reference index first. A targeted ON CONFLICT would then raise
-        # IntegrityError instead of letting the loser read the winner's row.
+        # on both the partial UNIQUE(merchant_id, order_ref) WHERE status <> 'cancelled'
+        # and UNIQUE(reference), and PostgreSQL may check the reference index first.
+        # A targeted ON CONFLICT would then raise IntegrityError instead of letting
+        # the loser read the winner's row.
         .on_conflict_do_nothing()
         .returning(Shipment.id)
     )
@@ -120,11 +136,13 @@ def claim(session: Session, values: dict) -> tuple[Shipment, bool]:
         select(Shipment).where(
             Shipment.merchant_id == values["merchant_id"],
             Shipment.order_ref == values["order_ref"],
+            active_shipment_filter(),
         )
     ).scalar_one_or_none()
     if existing is None:
         # The insert lost on another unique key (a reference taken by a different
-        # order), not on the business key: that is a data error, not idempotency.
+        # order or by cancelled history), not on the business key: that is a data
+        # error, not idempotency.
         raise RuntimeError(f"reference {values['reference']!r} is already used by another order")
     if existing.request_hash != values["request_hash"]:
         raise IdempotencyConflict(

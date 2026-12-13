@@ -161,6 +161,12 @@ class ColissimoAdapter(CarrierAdapter):
         first = labels[0]
         return Label(self.code, reference, first["parcelNumber"], first.get("pdfUrl"))
 
+    def cancel_label(self, reference: str, tracking_number: str | None) -> None:
+        """Cancel the label; the local SLS mock has no cancellation endpoint.
+
+        A real Colissimo integration must call the carrier's cancellation API here.
+        """
+
     def track(self, tracking_number: str) -> list[TrackingEvent]:
         raise NotImplementedError("Colissimo tracking goes through La Poste Suivi v2 (week 2)")
 

@@ -37,7 +37,9 @@ class AlertChange:
 def load_snapshot(session: Session, shipment_id: int) -> ShipmentSnapshot | None:
     """Build the rules snapshot for one shipment (latest event by ``occurred_at``)."""
     shipment = session.get(Shipment, shipment_id)
-    if shipment is None:
+    if shipment is None or shipment.status == ShipmentStatus.CANCELLED.value:
+        # A cancelled shipment is no longer evaluated; its alerts were closed by
+        # the cancel transaction (ADR 0006).
         return None
     last_event = session.scalar(
         select(TrackingEvent)

@@ -302,6 +302,12 @@ class MondialRelayAdapter(CarrierAdapter):
 
     # find_label: MR has no lookup by our NDossier -> base class raises LookupNotSupportedError.
 
+    def cancel_label(self, reference: str, tracking_number: str | None) -> None:
+        """Cancel the label; the local Mondial Relay mock has no cancel endpoint.
+
+        A real Mondial Relay integration must call the carrier's cancellation API here.
+        """
+
     def track(self, tracking_number: str) -> list[TrackingEvent]:
         raise NotImplementedError("tracking goes through La Poste Suivi v2 / WSI2_TracingColis")
 
