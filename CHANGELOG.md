@@ -7,6 +7,7 @@
 ### Added
 - 模块 2 出单幂等（`app/shipping/`）：状态机（非法转换抛 `InvalidTransition`）；请求指纹、参考号 `OW-<商户>-<订单号>`；`INSERT ... ON CONFLICT DO NOTHING` 抢占出单权，同业务键或同 `Idempotency-Key`（24 小时）不同内容抛 `IdempotencyConflict`；`ShippingService`：抢到的请求调渠道，没抢到的读结果或短轮询等待，`unknown` 用 `SELECT ... FOR UPDATE SKIP LOCKED` 保证只有一个请求先查后补，确认没有才用同一参考号重试，单票最多调用渠道 3 次后转人工。
 - Mondial Relay 自提点查询（`WSI4_PointRelais_Recherche`，解析坐标与营业时间）和 `GET /pickup-points`（经限速与 Redis 缓存）；模拟服务支持自提点查询；`scripts/probe_mondial_relay.py` 实测正式接口：公开测试凭证 BDTEST12、BDTEST13 均返回 STAT 95，v1 自提点用模拟服务。
+- 前端订单列表：状态与关键字筛选、分页且同步到 URL、状态标签、CSV 导入（结果明细）、面单与轨迹抽屉、“比价出单”带参跳转。
 - 前端比价页：表单校验、按价排序结果（最低价标签、费用明细展开、不可用原因）、一键出单对话框（选订单、自提点、`Idempotency-Key` 防重、处理中轮询、降级备选确认、打开面单）；请求统一错误提示（读 `ErrorResponse`）。
 - 轨迹异常判定 3 条规则（超时未更新按法国工作日计、派送失败/异常、退回）与告警同步（同一包裹同类告警只有一行，条件消失自动关闭、再成立重新打开）；轮询后即时评估，另每小时全量评估一次；接口 `GET /shipments/{id}/tracking`、`GET /alerts`、`POST /alerts/{id}/resolve`。
 - 模块 4 轨迹：La Poste Suivi v2 客户端（`X-Okapi-Key`，404/104 视为暂无轨迹）与模拟服务；事件码映射到内部统一状态；法国法定假日与工作日计算（自算复活节，不引第三方库）；`TrackingPoller` 分档轮询（未查过立即、临近派送 1 小时、其它 3 小时、终态停查），事件 `ON CONFLICT` 去重；APScheduler 每 10 分钟一次，`ENABLE_SCHEDULER` 开关。

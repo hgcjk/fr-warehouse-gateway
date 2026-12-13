@@ -1,0 +1,176 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+
+import { api, errorMessage } from '@/api/client'
+import type { components } from '@/api/schema'
+import { trackingStatusLabel, trackingStatusTagType } from '@/utils/labels'
+
+type TrackingOut = components['schemas']['TrackingOut']
+
+const props = defineProps<{
+  modelValue: boolean
+  shipmentId: number | null
+}>()
+
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+}>()
+
+const visible = computed({
+  get: () => props.modelValue,
+  set: (value: boolean) => emit('update:modelValue', value),
+})
+
+const tracking = ref<TrackingOut | null>(null)
+const loading = ref(false)
+const loadError = ref('')
+let loadRun = 0
+
+function formatDateTime(value: string | null | undefined): string {
+  if (!value) {
+    return '—'
+  }
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
+}
+
+async function loadTracking(shipmentId: number): Promise<void> {
+  const run = ++loadRun
+  tracking.value = null
+  loadError.value = ''
+  loading.value = true
+  try {
+    const { data, error } = await api.GET('/shipments/{shipment_id}/tracking', {
+      params: { path: { shipment_id: shipmentId } },
+    })
+    if (run !== loadRun) {
+      return
+    }
+    if (error) {
+      loadError.value = errorMessage(error)
+      return
+    }
+    tracking.value = data ?? null
+  } catch (error) {
+    if (run !== loadRun) {
+      return
+    }
+    loadError.value = errorMessage(error)
+  } finally {
+    if (run === loadRun) {
+      loading.value = false
+    }
+  }
+}
+
+watch(
+  () => [props.modelValue, props.shipmentId] as const,
+  ([open, shipmentId]) => {
+    if (open && shipmentId !== null) {
+      void loadTracking(shipmentId)
+      return
+    }
+    loadRun += 1
+    tracking.value = null
+    loadError.value = ''
+    loading.value = false
+  },
+  { immediate: true },
+)
+</script>
+
+<template>
+  <el-drawer
+    v-model="visible"
+    title="轨迹"
+    size="520px"
+  >
+    <div
+      v-loading="loading"
+      class="tracking-body"
+    >
+      <el-alert
+        v-if="loadError"
+        :title="loadError"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+
+      <template v-else-if="tracking">
+        <el-descriptions
+          :column="1"
+          size="small"
+          border
+        >
+          <el-descriptions-item label="跟踪号">
+            {{ tracking.tracking_number ?? '—' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="当前状态">
+            <el-tag
+              :type="trackingStatusTagType(tracking.tracking_status)"
+              size="small"
+            >
+              {{ trackingStatusLabel(tracking.tracking_status) }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="上次查询时间">
+            {{ formatDateTime(tracking.last_polled_at) }}
+          </el-descriptions-item>
+        </el-descriptions>
+
+        <el-timeline
+          v-if="tracking.events.length > 0"
+          class="timeline"
+        >
+          <el-timeline-item
+            v-for="(event, index) in tracking.events"
+            :key="`${event.occurred_at}-${event.code}-${index}`"
+            :timestamp="formatDateTime(event.occurred_at)"
+            placement="top"
+          >
+            <div class="event-line">
+              <el-tag
+                :type="trackingStatusTagType(event.status)"
+                size="small"
+                effect="plain"
+              >
+                {{ trackingStatusLabel(event.status) }}
+              </el-tag>
+              <span class="event-label">{{ event.label }}</span>
+            </div>
+          </el-timeline-item>
+        </el-timeline>
+        <el-empty
+          v-else
+          description="暂无轨迹（定时任务每 10 分钟查询一次）"
+          :image-size="80"
+        />
+      </template>
+
+      <el-empty
+        v-else-if="!loading"
+        description="暂无轨迹（定时任务每 10 分钟查询一次）"
+        :image-size="80"
+      />
+    </div>
+  </el-drawer>
+</template>
+
+<style scoped>
+.tracking-body {
+  min-height: 160px;
+}
+.timeline {
+  margin-top: 20px;
+}
+.event-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.event-label {
+  color: var(--el-text-color-regular);
+}
+</style>

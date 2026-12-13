@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { FormInstance, FormItemRule, FormRules } from 'element-plus'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
 import CreateShipmentDialog from '@/components/CreateShipmentDialog.vue'
 import { useAuthStore } from '@/stores/auth'
+import { DELIVERY_MODE_LABELS } from '@/utils/labels'
 
 type BreakdownLineOut = components['schemas']['BreakdownLineOut']
 type QuoteOut = components['schemas']['QuoteOut']
@@ -26,11 +28,6 @@ const ZONE_LABELS: Record<QuoteResponse['zone'], string> = {
   corsica: '科西嘉',
   overseas: '海外省',
   unsupported: '不支持',
-}
-
-const DELIVERY_LABELS: Record<QuoteOut['delivery_mode'], string> = {
-  home: '送货上门',
-  pickup: '自提点',
 }
 
 const STEP_LABELS: Record<BreakdownLineOut['step'], string> = {
@@ -110,12 +107,45 @@ const rules: FormRules<QuoteForm> = {
   ],
 }
 
+const route = useRoute()
+
+function queryText(key: string): string {
+  const value = route.query[key]
+  return typeof value === 'string' ? value : ''
+}
+
+/** Prefill the form when the orders page sends the parcel details as query. */
+function applyQueryPrefill(): void {
+  const weight = queryText('weight_kg')
+  if (weight !== '') {
+    form.weightKg = weight
+  }
+  const length = queryText('length_cm')
+  if (length !== '') {
+    form.lengthCm = length
+  }
+  const width = queryText('width_cm')
+  if (width !== '') {
+    form.widthCm = width
+  }
+  const height = queryText('height_cm')
+  if (height !== '') {
+    form.heightCm = height
+  }
+  const postcode = queryText('postcode')
+  if (postcode !== '') {
+    form.postcode = postcode
+  }
+}
+
+watch(() => route.query, applyQueryPrefill, { immediate: true })
+
 function zoneLabel(zone: QuoteResponse['zone']): string {
   return ZONE_LABELS[zone] ?? zone
 }
 
 function deliveryLabel(mode: QuoteOut['delivery_mode']): string {
-  return DELIVERY_LABELS[mode] ?? mode
+  return DELIVERY_MODE_LABELS[mode] ?? mode
 }
 
 function stepLabel(step: BreakdownLineOut['step']): string {

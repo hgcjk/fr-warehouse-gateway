@@ -31,8 +31,8 @@ export const router = createRouter({
         {
           path: 'orders',
           name: 'orders',
-          component: () => import('@/views/PlaceholderView.vue'),
-          meta: { title: '订单', week: 2 },
+          component: () => import('@/views/OrdersView.vue'),
+          meta: { title: '订单' },
         },
         {
           path: 'alerts',
