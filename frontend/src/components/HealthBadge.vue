@@ -23,7 +23,10 @@ defineExpose({ check, state, version })
 </script>
 
 <template>
-  <el-tooltip :content="state === 'ok' ? `后端 v${version}` : '点击重试'" placement="bottom">
+  <el-tooltip
+    :content="state === 'ok' ? `后端 v${version}` : '点击重试'"
+    placement="bottom"
+  >
     <el-tag
       :type="state === 'ok' ? 'success' : state === 'down' ? 'danger' : 'info'"
       class="health"

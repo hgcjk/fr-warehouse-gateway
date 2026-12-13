@@ -35,7 +35,10 @@ async function submit() {
 
 <template>
   <div class="page">
-    <el-card class="card" shadow="hover">
+    <el-card
+      class="card"
+      shadow="hover"
+    >
       <template #header>
         <div class="head">
           <div class="name">
@@ -53,10 +56,20 @@ async function submit() {
         label-position="top"
         @submit.prevent="submit"
       >
-        <el-form-item label="用户名" prop="username">
-          <el-input v-model="form.username" autocomplete="username" placeholder="viewer / operator" />
+        <el-form-item
+          label="用户名"
+          prop="username"
+        >
+          <el-input
+            v-model="form.username"
+            autocomplete="username"
+            placeholder="viewer / operator"
+          />
         </el-form-item>
-        <el-form-item label="密码" prop="password">
+        <el-form-item
+          label="密码"
+          prop="password"
+        >
           <el-input
             v-model="form.password"
             type="password"
@@ -64,7 +77,12 @@ async function submit() {
             show-password
           />
         </el-form-item>
-        <el-button type="primary" native-type="submit" :loading="loading" class="submit">
+        <el-button
+          type="primary"
+          native-type="submit"
+          :loading="loading"
+          class="submit"
+        >
           登录
         </el-button>
       </el-form>

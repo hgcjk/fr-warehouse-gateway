@@ -26,10 +26,22 @@ function logout() {
 
 <template>
   <el-container class="layout">
-    <el-aside width="200px" class="aside">
-      <div class="brand">海外仓尾程网关</div>
-      <el-menu :default-active="route.path" router>
-        <el-menu-item v-for="item in menu" :key="item.path" :index="item.path">
+    <el-aside
+      width="200px"
+      class="aside"
+    >
+      <div class="brand">
+        海外仓尾程网关
+      </div>
+      <el-menu
+        :default-active="route.path"
+        router
+      >
+        <el-menu-item
+          v-for="item in menu"
+          :key="item.path"
+          :index="item.path"
+        >
           {{ item.label }}
         </el-menu-item>
       </el-menu>
@@ -39,11 +51,18 @@ function logout() {
         <span class="title">{{ route.meta.title }}</span>
         <div class="right">
           <HealthBadge />
-          <el-tag :type="auth.canOperate ? 'warning' : 'info'" effect="plain">
+          <el-tag
+            :type="auth.canOperate ? 'warning' : 'info'"
+            effect="plain"
+          >
             {{ roleLabel }}
           </el-tag>
           <span>{{ auth.user?.username }}</span>
-          <el-button link type="primary" @click="logout">
+          <el-button
+            link
+            type="primary"
+            @click="logout"
+          >
             退出
           </el-button>
         </div>
