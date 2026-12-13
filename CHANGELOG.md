@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+- 模块 2 出单幂等（`app/shipping/`）：状态机（非法转换抛 `InvalidTransition`）；请求指纹、参考号 `OW-<商户>-<订单号>`；`INSERT ... ON CONFLICT DO NOTHING` 抢占出单权，同业务键或同 `Idempotency-Key`（24 小时）不同内容抛 `IdempotencyConflict`；`ShippingService`：抢到的请求调渠道，没抢到的读结果或短轮询等待，`unknown` 用 `SELECT ... FOR UPDATE SKIP LOCKED` 保证只有一个请求先查后补，确认没有才用同一参考号重试，单票最多调用渠道 3 次后转人工。
+- PostgreSQL 集成测试：并发两次只出一张、Colissimo 模拟“超时但已出单”补记不重出、409 冲突、重复超时停止重试等 9 个。
+
 ## [0.6.0] - 2026-12-13
 
 ### Added
