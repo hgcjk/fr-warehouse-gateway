@@ -1,1 +1,1 @@
-"""模块 1：运价规则引擎（核心，亲手写）。"""
+"""Module 1: rating engine (fixed pipeline, Decimal money, dated tariffs). See ADR 0004."""

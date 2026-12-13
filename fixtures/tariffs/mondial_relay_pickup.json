@@ -1,0 +1,133 @@
+{
+  "carrier": "mondial_relay",
+  "service": "mondial_relay_pickup",
+  "name": "Mondial Relay Point Relais",
+  "delivery_mode": "pickup",
+  "source": "Montants inventés pour la démo, ordre de grandeur d'après les grilles Mondial Relay 2026 relayées par la presse (grille publiée le 15/06/2026). Le supplément Corse est un exemple, non confirmé. Pas un tarif officiel.",
+  "versions": [
+    {
+      "valid_from": "2026-01-01",
+      "valid_to": "2026-06-15",
+      "weight_rule": {
+        "type": "bands",
+        "bands": [
+          {
+            "max_kg": "0.5",
+            "price": "3.40"
+          },
+          {
+            "max_kg": "1",
+            "price": "4.20"
+          },
+          {
+            "max_kg": "2",
+            "price": "5.30"
+          },
+          {
+            "max_kg": "3",
+            "price": "5.95"
+          },
+          {
+            "max_kg": "5",
+            "price": "8.60"
+          },
+          {
+            "max_kg": "10",
+            "price": "12.10"
+          },
+          {
+            "max_kg": "20",
+            "price": "17.50"
+          },
+          {
+            "max_kg": "30",
+            "price": "24.50"
+          }
+        ]
+      },
+      "zones": {
+        "mainland": "0.00",
+        "corsica": "0.00"
+      },
+      "transit_days": {
+        "mainland": 4,
+        "corsica": 6
+      },
+      "max_weight_kg": "30",
+      "max_length_cm": "120",
+      "surcharges": [
+        {
+          "code": "corsica",
+          "label": "Supplément Corse",
+          "amount": "2.50",
+          "zones": [
+            "corsica"
+          ]
+        }
+      ],
+      "minimum_charge": "0"
+    },
+    {
+      "valid_from": "2026-06-15",
+      "valid_to": null,
+      "weight_rule": {
+        "type": "bands",
+        "bands": [
+          {
+            "max_kg": "0.5",
+            "price": "3.60"
+          },
+          {
+            "max_kg": "1",
+            "price": "4.40"
+          },
+          {
+            "max_kg": "2",
+            "price": "5.50"
+          },
+          {
+            "max_kg": "3",
+            "price": "6.20"
+          },
+          {
+            "max_kg": "5",
+            "price": "8.90"
+          },
+          {
+            "max_kg": "10",
+            "price": "12.50"
+          },
+          {
+            "max_kg": "20",
+            "price": "17.90"
+          },
+          {
+            "max_kg": "30",
+            "price": "24.90"
+          }
+        ]
+      },
+      "zones": {
+        "mainland": "0.00",
+        "corsica": "0.00"
+      },
+      "transit_days": {
+        "mainland": 4,
+        "corsica": 6
+      },
+      "max_weight_kg": "30",
+      "max_length_cm": "120",
+      "surcharges": [
+        {
+          "code": "corsica",
+          "label": "Supplément Corse",
+          "amount": "2.50",
+          "zones": [
+            "corsica"
+          ]
+        }
+      ],
+      "minimum_charge": "0"
+    }
+  ]
+}

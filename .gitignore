@@ -33,3 +33,6 @@ output/
 .vscode/
 Thumbs.db
 .DS_Store
+
+# pytest tmp_path fallback when the system temp dir is not writable
+pytest-of-*/

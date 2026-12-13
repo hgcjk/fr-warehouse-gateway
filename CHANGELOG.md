@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+### Added
+- 运价引擎（模块 1，`app/rating/`）：固定管道（服务范围 → 计费重 → 重量价 → 分区基础价 → 附加费 → 最低收费 → 最后取整到分），金额全程 `Decimal`；重量规则插件 `bands`、`first_additional`；价目表多版本、按 `[valid_from, valid_to)` 选版并校验不重叠；邮编分区（科西嘉 20 开头、海外省 971–976 未覆盖即不可用）。
+- `POST /quotes` 比价接口：返回按价格、时效排序的可用渠道（含价格明细）和不可用渠道及原因；支持按渠道、派送方式过滤和 `quote_date` 回溯报价。
+- 示例价目表 `fixtures/tariffs/`（Colissimo domicile / point retrait、Mondial Relay point relais / domicile，金额为演示编造）。
+- 用户故事 `docs/stories/`、5 篇 ADR `docs/adr/`、`docs/data-model.md`。
+- 测试：邮编分区、分档边界 2.999/3.000/3.001、体积重临界、附加费顺序、最低收费、取整、价目表生效日期与接口验收，共 105 个新用例。
+
+### Changed
+- `app/config.py` 新增 `TARIFFS_DIR`、`BUSINESS_TIMEZONE`（已加入 `.env.example`）。
+
 ## [0.1.1] - 2026-12-13
 
 ### Changed

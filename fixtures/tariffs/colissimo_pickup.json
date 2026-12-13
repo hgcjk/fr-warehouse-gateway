@@ -1,0 +1,131 @@
+{
+  "carrier": "colissimo",
+  "service": "colissimo_pickup",
+  "name": "Colissimo Point Retrait",
+  "delivery_mode": "pickup",
+  "source": "Montants inventés pour la démo, ordre de grandeur d'après la grille Colissimo 2026 publiée sur laposte.fr (250 g / 500 g / 1 kg) ; +4,1 % au 01/01/2027 d'après l'annonce La Poste du 27/07/2026. Pas un tarif officiel.",
+  "versions": [
+    {
+      "valid_from": "2026-01-01",
+      "valid_to": "2027-01-01",
+      "weight_rule": {
+        "type": "bands",
+        "bands": [
+          {
+            "max_kg": "0.25",
+            "price": "4.25"
+          },
+          {
+            "max_kg": "0.5",
+            "price": "5.70"
+          },
+          {
+            "max_kg": "0.75",
+            "price": "6.60"
+          },
+          {
+            "max_kg": "1",
+            "price": "7.25"
+          },
+          {
+            "max_kg": "2",
+            "price": "8.25"
+          },
+          {
+            "max_kg": "3",
+            "price": "9.20"
+          },
+          {
+            "max_kg": "5",
+            "price": "11.70"
+          },
+          {
+            "max_kg": "10",
+            "price": "17.20"
+          },
+          {
+            "max_kg": "15",
+            "price": "21.80"
+          },
+          {
+            "max_kg": "20",
+            "price": "24.50"
+          }
+        ]
+      },
+      "zones": {
+        "mainland": "0.00",
+        "corsica": "0.00"
+      },
+      "transit_days": {
+        "mainland": 3,
+        "corsica": 4
+      },
+      "max_weight_kg": "20",
+      "max_length_cm": "100",
+      "surcharges": [],
+      "minimum_charge": "0"
+    },
+    {
+      "valid_from": "2027-01-01",
+      "valid_to": null,
+      "weight_rule": {
+        "type": "bands",
+        "bands": [
+          {
+            "max_kg": "0.25",
+            "price": "4.42"
+          },
+          {
+            "max_kg": "0.5",
+            "price": "5.93"
+          },
+          {
+            "max_kg": "0.75",
+            "price": "6.87"
+          },
+          {
+            "max_kg": "1",
+            "price": "7.55"
+          },
+          {
+            "max_kg": "2",
+            "price": "8.59"
+          },
+          {
+            "max_kg": "3",
+            "price": "9.58"
+          },
+          {
+            "max_kg": "5",
+            "price": "12.18"
+          },
+          {
+            "max_kg": "10",
+            "price": "17.91"
+          },
+          {
+            "max_kg": "15",
+            "price": "22.69"
+          },
+          {
+            "max_kg": "20",
+            "price": "25.50"
+          }
+        ]
+      },
+      "zones": {
+        "mainland": "0.00",
+        "corsica": "0.00"
+      },
+      "transit_days": {
+        "mainland": 3,
+        "corsica": 4
+      },
+      "max_weight_kg": "20",
+      "max_length_cm": "100",
+      "surcharges": [],
+      "minimum_charge": "0"
+    }
+  ]
+}

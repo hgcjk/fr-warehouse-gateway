@@ -1,0 +1,47 @@
+{
+  "carrier": "mondial_relay",
+  "service": "mondial_relay_home",
+  "name": "Mondial Relay Domicile",
+  "delivery_mode": "home",
+  "source": "Montants inventés pour la démo, ordre de grandeur d'après les grilles Mondial Relay 2026 relayées par la presse (grille publiée le 15/06/2026). Le supplément Corse est un exemple, non confirmé. Pas un tarif officiel.",
+  "versions": [
+    {
+      "valid_from": "2026-01-01",
+      "valid_to": null,
+      "weight_rule": {
+        "type": "first_additional",
+        "first_kg": "1",
+        "first_price": "6.90",
+        "step_kg": "1",
+        "step_price": "1.10"
+      },
+      "zones": {
+        "mainland": "0.00",
+        "corsica": "0.00"
+      },
+      "transit_days": {
+        "mainland": 4,
+        "corsica": 6
+      },
+      "max_weight_kg": "30",
+      "max_length_cm": "150",
+      "volumetric_divisor": "5000",
+      "surcharges": [
+        {
+          "code": "corsica",
+          "label": "Supplément Corse",
+          "amount": "6.00",
+          "zones": [
+            "corsica"
+          ]
+        },
+        {
+          "code": "fuel",
+          "label": "Surcharge carburant",
+          "percent": "3.5"
+        }
+      ],
+      "minimum_charge": "7.50"
+    }
+  ]
+}

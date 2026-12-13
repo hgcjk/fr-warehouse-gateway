@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "overseas-warehouse"
-version = "0.1.1"
+version = "0.2.0"
 description = "海外仓尾程网关 / 中台"
 readme = "README.md"
 requires-python = ">=3.11"
