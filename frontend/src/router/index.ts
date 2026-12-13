@@ -25,8 +25,8 @@ export const router = createRouter({
         {
           path: 'quotes',
           name: 'quotes',
-          component: () => import('@/views/PlaceholderView.vue'),
-          meta: { title: '比价', week: 2 },
+          component: () => import('@/views/QuotesView.vue'),
+          meta: { title: '比价' },
         },
         {
           path: 'orders',
