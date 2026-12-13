@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pathlib import Path
 
 from pydantic import Field
@@ -37,6 +38,10 @@ class Settings(BaseSettings):
     carrier_rate_overrides: dict[str, float] = Field(default_factory=dict)
     # Pickup-point search cache lifetime (24 h).
     pickup_cache_ttl_seconds: int = 86400
+    # Fallback (ADR 0003): switch automatically when the extra cost is within the
+    # absolute EUR amount or the ratio of the failed price; otherwise ask the user.
+    fallback_max_extra_eur: Decimal = Decimal("1.00")
+    fallback_max_extra_ratio: Decimal = Decimal("0.10")
 
 
 settings = Settings()
