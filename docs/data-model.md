@@ -55,6 +55,8 @@
 | attempts | int | 调用渠道次数 |
 | fallback_reason | text，可空 | 降级记录 |
 | last_error | text，可空 | |
+| tracking_status | varchar(32)，可空，索引 | 模块 4：最新轨迹事件的内部统一状态 |
+| last_polled_at | timestamptz，可空 | 上次轮询轨迹的时间（轮询分档用） |
 | created_at / updated_at | timestamptz | |
 
 约束与索引：
