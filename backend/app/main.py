@@ -1,11 +1,47 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import httpx
 from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app import __version__
 from app.api.routes import orders, pickup_points, quotes, shipments
+from app.carriers.laposte_suivi import LaPosteSuiviClient
+from app.config import settings
 from app.core.errors import install_error_handlers
+from app.db.session import SessionLocal
+from app.jobs.scheduler import build_scheduler
+from app.tracking.poller import TrackingPoller
 
-app = FastAPI(title="Overseas Warehouse Gateway", version=__version__)
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Start the tracking poll only when explicitly enabled (tests keep it off)."""
+    scheduler = None
+    http_client = None
+    if settings.enable_scheduler:
+        http_client = httpx.Client()
+        poller = TrackingPoller(
+            SessionLocal,
+            LaPosteSuiviClient(
+                http_client,
+                settings.laposte_suivi_base_url,
+                settings.laposte_okapi_key,
+            ),
+        )
+        scheduler = build_scheduler(poller)
+        scheduler.start()
+    try:
+        yield
+    finally:
+        if scheduler is not None:
+            scheduler.shutdown(wait=False)
+        if http_client is not None:
+            http_client.close()
+
+
+app = FastAPI(title="Overseas Warehouse Gateway", version=__version__, lifespan=lifespan)
 install_error_handlers(app)
 app.include_router(quotes.router)
 app.include_router(orders.router)

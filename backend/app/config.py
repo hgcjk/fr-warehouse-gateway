@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     mondial_relay_enseigne: str = ""
     mondial_relay_private_key: str = ""
 
+    # La Poste Suivi v2 tracking API (module 4); the local mock listens on 8083.
+    laposte_suivi_base_url: str = "http://localhost:8083"
+    laposte_okapi_key: str = ""
+
     # Carrier protection (ADR 0003). One token bucket per carrier, in-process.
     carrier_rate_per_second: float = 2.0
     carrier_rate_burst: int = 4
@@ -50,6 +54,9 @@ class Settings(BaseSettings):
     # absolute EUR amount or the ratio of the failed price; otherwise ask the user.
     fallback_max_extra_eur: Decimal = Decimal("1.00")
     fallback_max_extra_ratio: Decimal = Decimal("0.10")
+
+    # Background tracking poll. Off by default so tests and the API stay quiet.
+    enable_scheduler: bool = False
 
 
 settings = Settings()
