@@ -102,7 +102,11 @@ def claim(session: Session, values: dict) -> tuple[Shipment, bool]:
     statement = (
         insert(Shipment)
         .values(**values)
-        .on_conflict_do_nothing(index_elements=["merchant_id", "order_ref"])
+        # No conflict target on purpose: two racing inserts for the same order collide
+        # on both UNIQUE(merchant_id, order_ref) and UNIQUE(reference), and PostgreSQL
+        # may check the reference index first. A targeted ON CONFLICT would then raise
+        # IntegrityError instead of letting the loser read the winner's row.
+        .on_conflict_do_nothing()
         .returning(Shipment.id)
     )
     new_id = session.execute(statement).scalar_one_or_none()
@@ -117,7 +121,11 @@ def claim(session: Session, values: dict) -> tuple[Shipment, bool]:
             Shipment.merchant_id == values["merchant_id"],
             Shipment.order_ref == values["order_ref"],
         )
-    ).scalar_one()
+    ).scalar_one_or_none()
+    if existing is None:
+        # The insert lost on another unique key (a reference taken by a different
+        # order), not on the business key: that is a data error, not idempotency.
+        raise RuntimeError(f"reference {values['reference']!r} is already used by another order")
     if existing.request_hash != values["request_hash"]:
         raise IdempotencyConflict(
             existing.id,
