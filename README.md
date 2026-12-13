@@ -60,7 +60,9 @@ Au premier démarrage, le conteneur API applique les migrations Alembic. Si `SEE
 - **Points relais** : recherche Mondial Relay (`WSI4_PointRelais_Recherche`, SOAP), cache Redis de 24 h, passage par la couche de protection des transporteurs.
 - **Suivi** : client La Poste Suivi v2 (`X-Okapi-Key`), événements dédupliqués, statuts internes unifiés, interrogation par paliers (jamais vu, proche de la livraison, puis périodique) et arrêt sur statut final. Le seuil d'inactivité qui déclenche une alerte est calculé en jours ouvrés français, jours fériés compris.
 - **Alertes** : 3 règles — colis sans mise à jour depuis plus de 3 jours ouvrés, échec de livraison, retour à l'expéditeur. Une même anomalie n'a qu'une ligne, se ferme quand la condition disparaît et ne se rouvre plus après une fermeture manuelle.
-- **Exploitation** : connexion JWT avec rôles `viewer` / `operator`, clés API par marchand, journalisation JSON avec `X-Request-ID`, réinitialisation quotidienne des données de démonstration à 4 h (heure de Paris).
+- **Opérations d'entrepôt (v1.2)** : création d'étiquettes par lot (moins cher par commande ou transporteur imposé, idempotente) et impression groupée en un seul PDF ; annulation puis réémission d'une étiquette ([ADR 0006](docs/adr/0006-cancel-and-reissue-shipments.md) : un index unique partiel garantit une seule expédition active par commande) ; correction d'une commande non expédiée ; rafraîchissement manuel du suivi (même limiteur de débit que l'interrogation planifiée) ; export CSV de rapprochement ; grille tarifaire en lecture seule ; tableau de bord.
+- **Multi-marchand** : utilisateurs et clés API en base (clé affichée une seule fois, rotation immédiate), rôle `admin` pour gérer marchands et utilisateurs ; une clé API ne voit jamais les données d'un autre marchand (réponse 404, pas 403).
+- **Exploitation** : connexion JWT avec rôles `viewer` / `operator` / `admin`, clés API par marchand, journalisation JSON avec `X-Request-ID`, réinitialisation quotidienne des données de démonstration à 4 h (heure de Paris).
 
 ## Architecture
 
@@ -236,9 +238,7 @@ Les points ci-dessous sont ceux encore ouverts du bilan de la [semaine 2](docs/r
 
 - Les identifiants de test publics Mondial Relay (`BDTEST12`, `BDTEST13`) renvoient `STAT 95` ; la recherche de points relais ne fonctionne qu'avec le service simulé tant qu'aucun compte marchand n'est disponible.
 - Les numéros de suivi Mondial Relay ne sont pas retrouvés par le client La Poste Suivi (réponse « aucune trace ») ; il faudrait utiliser `WSI2_TracingColis`.
-- Le client de suivi La Poste n'est pas encore branché sur le limiteur de débit ; la fréquence est actuellement contenue en limitant à 50 expéditions par 10 minutes.
-- L'empreinte d'une demande d'étiquette inclut le montant du devis : renvoyer la même commande après un changement de tarif peut produire un `409`.
-- Le bundle principal du frontend dépasse 500 kB ; le découpage par route n'est pas encore fait.
+- Element Plus est importé en entier (chunk séparé d'environ 1 Mo) ; un import à la demande réduirait le poids.
 
 ## English summary
 

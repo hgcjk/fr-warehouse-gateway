@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-14
+
 ### Added
 - 手动刷新单票轨迹 `POST /shipments/{id}/tracking/refresh`：与定时轮询共用 La Poste 限速桶，30 秒内重复刷新不再请求渠道。
 - 订单纠错 `PATCH /orders/{id}`（仅未出单或运单失败的订单）。
