@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useAuthStore } from '@/stores/auth'
+import { useMerchantStore } from '@/stores/merchant'
 import {
   ALERT_TYPE_LABELS,
   alertTypeLabel,
@@ -22,6 +23,7 @@ const PAGE_SIZES = [10, 20, 50]
 
 const route = useRoute()
 const router = useRouter()
+const merchant = useMerchantStore()
 const auth = useAuthStore()
 
 const state = ref<AlertStateFilter>('open')
@@ -112,6 +114,7 @@ async function loadAlerts(): Promise<void> {
     const { data, error } = await api.GET('/alerts', {
       params: {
         query: {
+          merchant_code: merchant.currentCode === '' ? null : merchant.currentCode,
           state: state.value === 'all' ? null : state.value,
           alert_type: alertType.value === '' ? null : alertType.value,
           page: page.value,
@@ -193,6 +196,12 @@ watch(
   () => route.query,
   () => applyRouteQuery(),
   { immediate: true, deep: true },
+)
+
+// Switching merchant reloads the board for that merchant.
+watch(
+  () => merchant.currentCode,
+  () => void loadAlerts(),
 )
 </script>
 

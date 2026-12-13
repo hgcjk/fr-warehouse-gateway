@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
-import { MERCHANT_CODE } from '@/config'
+import { useMerchantStore } from '@/stores/merchant'
 import { carrierLabel, orderStatusLabel, orderStatusTagType } from '@/utils/labels'
 
 type DashboardSummary = components['schemas']['DashboardSummary']
@@ -18,10 +18,13 @@ interface StatCard {
 }
 
 const router = useRouter()
+const merchant = useMerchantStore()
 
 const summary = ref<DashboardSummary | null>(null)
 const loading = ref(false)
 const loadError = ref('')
+
+let loadRun = 0
 
 const cards = computed<StatCard[]>(() => {
   const data = summary.value
@@ -81,25 +84,39 @@ function openCard(card: StatCard): void {
 }
 
 async function loadSummary(): Promise<void> {
+  const run = ++loadRun
+  const merchantCode = merchant.currentCode
+  if (merchantCode === '') {
+    summary.value = null
+    loadError.value = '暂无可用商户，请刷新页面重试'
+    return
+  }
   loading.value = true
   loadError.value = ''
   try {
     const { data, error } = await api.GET('/dashboard/summary', {
-      params: { query: { merchant_code: MERCHANT_CODE } },
+      params: { query: { merchant_code: merchantCode } },
     })
+    if (run !== loadRun) {
+      return
+    }
     if (error) {
       loadError.value = errorMessage(error)
       return
     }
     summary.value = data ?? null
   } catch (error) {
-    loadError.value = errorMessage(error)
+    if (run === loadRun) {
+      loadError.value = errorMessage(error)
+    }
   } finally {
-    loading.value = false
+    if (run === loadRun) {
+      loading.value = false
+    }
   }
 }
 
-onMounted(loadSummary)
+watch(() => merchant.currentCode, () => void loadSummary(), { immediate: true })
 </script>
 
 <template>
@@ -112,7 +129,7 @@ onMounted(loadSummary)
         <div class="head">
           <div class="head-title">
             运营概览
-            <span class="muted">商户 {{ MERCHANT_CODE }}</span>
+            <span class="muted">商户 {{ merchant.currentCode }}</span>
           </div>
           <div class="head-right">
             <span class="muted">数据生成时间：{{ generatedAt }}</span>

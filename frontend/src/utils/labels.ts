@@ -14,6 +14,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   created: '已出单',
   failed: '失败',
   unknown: '待核实',
+  cancelled: '已作废',
 }
 
 export const ORDER_STATUS_TAG_TYPES: Record<OrderStatus, TagType> = {
@@ -23,6 +24,16 @@ export const ORDER_STATUS_TAG_TYPES: Record<OrderStatus, TagType> = {
   created: 'success',
   failed: 'danger',
   unknown: 'warning',
+  cancelled: 'info',
+}
+
+/** Admin roles returned by the auth and user APIs. */
+export type AdminRole = components['schemas']['Role']
+
+export const ROLE_LABELS: Record<AdminRole, string> = {
+  viewer: '只读',
+  operator: '操作员',
+  admin: '管理员',
 }
 
 /** Unified tracking statuses of the backend (app/tracking/status_map.py). */
@@ -145,4 +156,11 @@ export function carrierLabel(code: string | null | undefined): string {
     return '—'
   }
   return CARRIER_LABELS[code] ?? code
+}
+
+export function roleLabel(role: string | null | undefined): string {
+  if (!role) {
+    return '—'
+  }
+  return ROLE_LABELS[role as AdminRole] ?? role
 }

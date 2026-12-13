@@ -4,8 +4,8 @@ import { ref } from 'vue'
 
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
-import { MERCHANT_CODE } from '@/config'
 import { useAuthStore } from '@/stores/auth'
+import { useMerchantStore } from '@/stores/merchant'
 
 type ImportCsvBody = components['schemas']['Body_import_orders_csv_orders_import_csv_post']
 type OrderImportResult = components['schemas']['OrderImportResult']
@@ -15,6 +15,7 @@ const emit = defineEmits<{
 }>()
 
 const auth = useAuthStore()
+const merchant = useMerchantStore()
 const uploadRef = ref<UploadInstance>()
 const importing = ref(false)
 const result = ref<OrderImportResult | null>(null)
@@ -31,8 +32,14 @@ async function handleFileChange(uploadFile: UploadFile): Promise<void> {
   importError.value = ''
   result.value = null
   try {
+    const merchantCode = merchant.currentCode
+    if (merchantCode === '') {
+      importError.value = '暂无可用商户，请刷新页面重试'
+      dialogVisible.value = true
+      return
+    }
     const formData = new FormData()
-    formData.append('merchant_code', MERCHANT_CODE)
+    formData.append('merchant_code', merchantCode)
     formData.append('file', raw)
 
     const { data, error } = await api.POST('/orders/import.csv', {

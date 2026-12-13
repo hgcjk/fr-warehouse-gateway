@@ -4,8 +4,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
-import { MERCHANT_CODE } from '@/config'
 import { useAuthStore } from '@/stores/auth'
+import { useMerchantStore } from '@/stores/merchant'
 import { openLabelPdf } from '@/utils/download'
 
 type FallbackOptionOut = components['schemas']['FallbackOptionOut']
@@ -38,6 +38,7 @@ const STATUS_LABELS: Record<ShipmentStatus, string> = {
   created: '已出单',
   failed: '失败',
   unknown: '待核实',
+  cancelled: '已作废',
 }
 
 type TagType = 'success' | 'warning' | 'info' | 'danger'
@@ -48,6 +49,7 @@ const visible = computed({
 })
 
 const auth = useAuthStore()
+const merchant = useMerchantStore()
 
 const orders = ref<OrderOut[]>([])
 const ordersLoading = ref(false)
@@ -91,6 +93,7 @@ let pollTimer: ReturnType<typeof setTimeout> | null = null
 let sleepResolve: (() => void) | null = null
 let pollRun = 0
 let pickupRequest = 0
+let ordersRequest = 0
 
 function formatEur(value: string): string {
   const [whole = '0', fraction = ''] = value.split('.')
@@ -145,6 +148,7 @@ function cancelPolling() {
 function reset() {
   cancelPolling()
   pickupRequest += 1
+  ordersRequest += 1
   orders.value = []
   ordersLoading.value = false
   ordersError.value = ''
@@ -162,18 +166,28 @@ function reset() {
 }
 
 async function loadOrders() {
+  const requestId = ++ordersRequest
+  const merchantCode = merchant.currentCode
+  if (merchantCode === '') {
+    orders.value = []
+    ordersError.value = '暂无可用商户，请刷新页面重试'
+    return
+  }
   ordersLoading.value = true
   ordersError.value = ''
   try {
     const { data, error } = await api.GET('/orders', {
       params: {
         query: {
-          merchant_code: MERCHANT_CODE,
+          merchant_code: merchantCode,
           status: 'none',
           page_size: 100,
         },
       },
     })
+    if (requestId !== ordersRequest) {
+      return
+    }
     if (error) {
       ordersError.value = errorMessage(error)
       return
@@ -181,9 +195,13 @@ async function loadOrders() {
     orders.value = data?.items ?? []
     selectPreselectedOrder()
   } catch (error) {
-    ordersError.value = errorMessage(error)
+    if (requestId === ordersRequest) {
+      ordersError.value = errorMessage(error)
+    }
   } finally {
-    ordersLoading.value = false
+    if (requestId === ordersRequest) {
+      ordersLoading.value = false
+    }
   }
 }
 
@@ -310,7 +328,7 @@ async function submit() {
   submitError.value = ''
   try {
     const body: ShipmentCreate = {
-      merchant_code: MERCHANT_CODE,
+      merchant_code: merchant.currentCode,
       order_ref: order.order_ref,
       carrier: quote.carrier,
       service: quote.service,
@@ -379,6 +397,15 @@ watch(
       void loadOrders()
     } else {
       cancelPolling()
+    }
+  },
+)
+
+watch(
+  () => merchant.currentCode,
+  () => {
+    if (props.modelValue) {
+      void loadOrders()
     }
   },
 )

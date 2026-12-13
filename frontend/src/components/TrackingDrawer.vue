@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { ElMessage } from 'element-plus'
 import { computed, ref, watch } from 'vue'
 
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import { useAuthStore } from '@/stores/auth'
 import { trackingStatusLabel, trackingStatusTagType } from '@/utils/labels'
 
 type TrackingOut = components['schemas']['TrackingOut']
@@ -21,10 +23,51 @@ const visible = computed({
   set: (value: boolean) => emit('update:modelValue', value),
 })
 
+const auth = useAuthStore()
 const tracking = ref<TrackingOut | null>(null)
 const loading = ref(false)
 const loadError = ref('')
+const refreshing = ref(false)
 let loadRun = 0
+
+function isRateLimited(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'rate_limited'
+  )
+}
+
+async function refreshTracking(): Promise<void> {
+  const shipmentId = props.shipmentId
+  if (shipmentId === null || refreshing.value) {
+    return
+  }
+  refreshing.value = true
+  loadError.value = ''
+  try {
+    const { data, error } = await api.POST(
+      '/shipments/{shipment_id}/tracking/refresh',
+      { params: { path: { shipment_id: shipmentId } } },
+    )
+    if (error) {
+      if (isRateLimited(error)) {
+        ElMessage.warning('刷新太频繁，请稍后再试')
+      } else {
+        loadError.value = errorMessage(error)
+      }
+      return
+    }
+    if (data) {
+      tracking.value = data
+      ElMessage.success('轨迹已刷新')
+    }
+  } catch (error) {
+    loadError.value = errorMessage(error)
+  } finally {
+    refreshing.value = false
+  }
+}
 
 function formatDateTime(value: string | null | undefined): string {
   if (!value) {
@@ -74,6 +117,7 @@ watch(
     tracking.value = null
     loadError.value = ''
     loading.value = false
+    refreshing.value = false
   },
   { immediate: true },
 )
@@ -82,9 +126,22 @@ watch(
 <template>
   <el-drawer
     v-model="visible"
-    title="轨迹"
     size="520px"
   >
+    <template #header>
+      <div class="drawer-head">
+        <span>轨迹</span>
+        <el-button
+          v-if="auth.canOperate && tracking?.tracking_number"
+          type="primary"
+          size="small"
+          :loading="refreshing"
+          @click="refreshTracking"
+        >
+          刷新轨迹
+        </el-button>
+      </div>
+    </template>
     <div
       v-loading="loading"
       class="tracking-body"
@@ -160,6 +217,14 @@ watch(
 <style scoped>
 .tracking-body {
   min-height: 160px;
+}
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
 }
 .timeline {
   margin-top: 20px;

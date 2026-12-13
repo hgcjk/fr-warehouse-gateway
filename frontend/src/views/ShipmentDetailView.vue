@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useAuthStore } from '@/stores/auth'
+import { useMerchantStore } from '@/stores/merchant'
 import { openLabelPdf } from '@/utils/download'
 import {
   alertTypeLabel,
@@ -18,6 +19,7 @@ import {
 
 type AlertOut = components['schemas']['AlertOut']
 type FallbackOptionOut = components['schemas']['FallbackOptionOut']
+type OrderOut = components['schemas']['OrderOut']
 type ShipmentOut = components['schemas']['ShipmentOut']
 type TrackingOut = components['schemas']['TrackingOut']
 
@@ -26,7 +28,9 @@ const ALERT_PAGE_SIZE = 100
 const PARIS_TIME_ZONE = 'Europe/Paris'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
+const merchant = useMerchantStore()
 
 const shipmentId = computed<number | null>(() => {
   const raw = route.params.id
@@ -36,14 +40,19 @@ const shipmentId = computed<number | null>(() => {
 })
 
 const shipment = ref<ShipmentOut | null>(null)
+const order = ref<OrderOut | null>(null)
+const history = ref<ShipmentOut[]>([])
 const tracking = ref<TrackingOut | null>(null)
 const alerts = ref<AlertOut[]>([])
 const loading = ref(false)
 const loadError = ref('')
 const trackingError = ref('')
 const alertsError = ref('')
+const historyError = ref('')
 const actionError = ref('')
 const resolving = ref(false)
+const refreshing = ref(false)
+const cancelling = ref(false)
 const fallbackKey = ref('')
 
 let loadRun = 0
@@ -131,14 +140,81 @@ async function loadAlerts(id: number, run: number): Promise<void> {
   }
 }
 
+async function loadHistory(orderId: number, run: number): Promise<void> {
+  try {
+    const { data, error } = await api.GET('/orders/{order_id}/shipments', {
+      params: { path: { order_id: orderId } },
+    })
+    if (run !== loadRun) {
+      return
+    }
+    if (error) {
+      historyError.value = errorMessage(error)
+      return
+    }
+    history.value = data ?? []
+  } catch (error) {
+    if (run === loadRun) {
+      historyError.value = errorMessage(error)
+    }
+  }
+}
+
+/** Resolve the numeric order id, then load every shipment of that order. */
+async function loadOrderAndHistory(
+  current: ShipmentOut,
+  run: number,
+): Promise<void> {
+  historyError.value = ''
+  const merchantCode = merchant.currentCode
+  if (merchantCode === '') {
+    historyError.value = '暂无可用商户，请刷新页面重试'
+    return
+  }
+  try {
+    const { data, error } = await api.GET('/orders', {
+      params: {
+        query: {
+          merchant_code: merchantCode,
+          q: current.order_ref,
+          page: 1,
+          page_size: 100,
+        },
+      },
+    })
+    if (run !== loadRun) {
+      return
+    }
+    if (error) {
+      historyError.value = errorMessage(error)
+      return
+    }
+    const matched =
+      (data?.items ?? []).find((item) => item.order_ref === current.order_ref) ?? null
+    order.value = matched
+    if (matched === null) {
+      historyError.value = '未找到对应订单'
+      return
+    }
+    await loadHistory(matched.id, run)
+  } catch (error) {
+    if (run === loadRun) {
+      historyError.value = errorMessage(error)
+    }
+  }
+}
+
 async function loadAll(id: number): Promise<void> {
   const run = ++loadRun
   loading.value = true
   loadError.value = ''
   trackingError.value = ''
   alertsError.value = ''
+  historyError.value = ''
   actionError.value = ''
   shipment.value = null
+  order.value = null
+  history.value = []
   tracking.value = null
   alerts.value = []
   try {
@@ -147,6 +223,9 @@ async function loadAll(id: number): Promise<void> {
       loadTracking(id, run),
       loadAlerts(id, run),
     ])
+    if (run === loadRun && shipment.value !== null) {
+      await loadOrderAndHistory(shipment.value, run)
+    }
   } finally {
     if (run === loadRun) {
       loading.value = false
@@ -252,6 +331,116 @@ async function confirmFallback(option: FallbackOptionOut): Promise<void> {
   } finally {
     fallbackKey.value = ''
   }
+}
+
+function isRateLimited(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'rate_limited'
+  )
+}
+
+async function refreshTracking(): Promise<void> {
+  const current = shipment.value
+  if (current === null || refreshing.value) {
+    return
+  }
+  refreshing.value = true
+  trackingError.value = ''
+  try {
+    const { data, error } = await api.POST(
+      '/shipments/{shipment_id}/tracking/refresh',
+      { params: { path: { shipment_id: current.id } } },
+    )
+    if (error) {
+      if (isRateLimited(error)) {
+        ElMessage.warning('刷新太频繁，请稍后再试')
+      } else {
+        trackingError.value = errorMessage(error)
+      }
+      return
+    }
+    if (data) {
+      tracking.value = data
+      ElMessage.success('轨迹已刷新')
+    }
+    await loadShipment(current.id, loadRun)
+  } catch (error) {
+    trackingError.value = errorMessage(error)
+  } finally {
+    refreshing.value = false
+  }
+}
+
+async function cancelShipment(): Promise<void> {
+  const current = shipment.value
+  if (current === null || cancelling.value) {
+    return
+  }
+  let reason = ''
+  try {
+    const { value } = await ElMessageBox.prompt(
+      '作废后该运单不可恢复；如需重新发货，请在作废后重新出单。',
+      '作废运单',
+      {
+        confirmButtonText: '确认作废',
+        cancelButtonText: '取消',
+        type: 'warning',
+        inputPlaceholder: '请输入作废原因',
+        inputValidator: (value: string) =>
+          value.trim() !== '' ? true : '请填写作废原因',
+      },
+    )
+    reason = value.trim()
+  } catch {
+    return
+  }
+
+  cancelling.value = true
+  actionError.value = ''
+  try {
+    const { data, error } = await api.POST('/shipments/{shipment_id}/cancel', {
+      params: { path: { shipment_id: current.id } },
+      body: { reason },
+    })
+    if (error) {
+      actionError.value = errorMessage(error)
+      return
+    }
+    if (!data) {
+      return
+    }
+    ElMessage.success('运单已作废')
+    await reload(current.id)
+  } catch (error) {
+    actionError.value = errorMessage(error)
+  } finally {
+    cancelling.value = false
+  }
+}
+
+function reissue(): void {
+  const currentOrder = order.value
+  const orderRef = currentOrder?.order_ref ?? shipment.value?.order_ref ?? ''
+  if (orderRef === '') {
+    return
+  }
+  const query: Record<string, string> = { order_ref: orderRef }
+  if (currentOrder !== null) {
+    query.weight_kg = currentOrder.weight_kg
+    query.postcode = currentOrder.postcode
+    if (currentOrder.length_cm !== null) {
+      query.length_cm = currentOrder.length_cm
+    }
+    if (currentOrder.width_cm !== null) {
+      query.width_cm = currentOrder.width_cm
+    }
+    if (currentOrder.height_cm !== null) {
+      query.height_cm = currentOrder.height_cm
+    }
+  }
+  void router.push({ name: 'quotes', query })
 }
 
 watch(
@@ -369,6 +558,26 @@ watch(
           >
             人工核实
           </el-button>
+          <el-button
+            v-if="
+              auth.canOperate &&
+                (shipment.status === 'created' || shipment.status === 'failed')
+            "
+            type="danger"
+            plain
+            :loading="cancelling"
+            @click="cancelShipment"
+          >
+            作废
+          </el-button>
+          <el-button
+            v-if="auth.canOperate && shipment.status === 'cancelled'"
+            type="primary"
+            plain
+            @click="reissue"
+          >
+            重新出单
+          </el-button>
           <span
             v-if="!auth.canOperate"
             class="muted"
@@ -448,8 +657,117 @@ watch(
       <el-card>
         <template #header>
           <div class="card-head">
+            <span>运单历史</span>
+            <span class="muted">共 {{ history.length }} 条</span>
+          </div>
+        </template>
+
+        <el-alert
+          v-if="historyError"
+          :title="historyError"
+          type="error"
+          :closable="false"
+          show-icon
+        />
+        <template v-else>
+          <el-table
+            v-if="history.length > 0"
+            :data="history"
+            size="small"
+            border
+          >
+            <el-table-column
+              label="运单号"
+              width="90"
+            >
+              <template #default="{ row }">
+                #{{ row.id }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="状态"
+              width="100"
+            >
+              <template #default="{ row }">
+                <el-tag
+                  :type="orderStatusTagType(row.status)"
+                  size="small"
+                >
+                  {{ orderStatusLabel(row.status) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="渠道 / 服务"
+              min-width="160"
+            >
+              <template #default="{ row }">
+                {{ row.carrier }} / {{ row.service }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="跟踪号"
+              min-width="150"
+            >
+              <template #default="{ row }">
+                {{ row.tracking_number ?? '—' }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="价格 €"
+              width="100"
+              align="right"
+            >
+              <template #default="{ row }">
+                {{ formatEur(row.price_eur) }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="创建时间"
+              width="180"
+            >
+              <template #default="{ row }">
+                {{ formatDateTime(row.created_at) }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="作废时间"
+              width="180"
+            >
+              <template #default="{ row }">
+                {{ formatDateTime(row.cancelled_at) }}
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-empty
+            v-else
+            description="暂无运单历史"
+            :image-size="80"
+          />
+        </template>
+      </el-card>
+
+      <el-card>
+        <template #header>
+          <div class="card-head">
             <span>轨迹时间线</span>
-            <span class="muted">时间为欧洲巴黎时间</span>
+            <div class="head-actions">
+              <span class="muted">时间为欧洲巴黎时间</span>
+              <el-button
+                v-if="
+                  auth.canOperate &&
+                    shipment.status === 'created' &&
+                    shipment.tracking_number
+                "
+                type="primary"
+                size="small"
+                plain
+                :loading="refreshing"
+                @click="refreshTracking"
+              >
+                刷新轨迹
+              </el-button>
+            </div>
           </div>
         </template>
 
@@ -600,6 +918,11 @@ watch(
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+}
+.head-actions {
+  display: flex;
+  align-items: center;
   gap: 12px;
 }
 .info {

@@ -1,5 +1,6 @@
 /**
- * Demo merchant used until week 3 adds the logged-in merchant code to the auth
- * store. Every shipment created from the UI belongs to this merchant for now.
+ * The active merchant now lives in the Pinia merchant store
+ * (stores/merchant.ts); this file is kept as a placeholder for future
+ * frontend-wide configuration.
  */
-export const MERCHANT_CODE = 'DEMO'
+export {}

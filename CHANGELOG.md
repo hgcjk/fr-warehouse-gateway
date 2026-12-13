@@ -9,6 +9,7 @@
 - 订单纠错 `PATCH /orders/{id}`（仅未出单或运单失败的订单）。
 - 对账导出 `GET /shipments/export.csv`（状态、日期、商户筛选，UTF-8 BOM）。
 - 价目表只读 `GET /tariffs`。
+- 前端：运单详情与轨迹抽屉可手动刷新轨迹；订单页多选批量出单（结果逐单汇总）与合并打印面单、订单纠错、导出对账 CSV；详情页作废与重新出单、运单历史；顶栏商户切换（不再写死 DEMO）；价目表页；管理员的商户与用户管理页（新 Key 只显示一次）。
 - 用户与商户：启用数据库 `users` 表与 `merchants.api_key_hash`（配置里的演示账号与 Key 作为兜底）；新增 `admin` 角色（迁移 `4f2a9c7d1e3b`）与启动时自动创建管理员；`GET /merchants`、`POST /merchants`、`POST /merchants/{code}/rotate-key`（新 Key 只返回一次，旧 Key 立即失效）、`GET/POST/PATCH /users`（保护最后一个管理员）。
 - 运单作废与重新出单（ADR 0006）：`POST /shipments/{id}/cancel`、`GET /orders/{id}/shipments` 运单历史；同一订单只允许一张有效运单（部分唯一索引），作废的保留为历史，重出参考号加 `-R1`、`-R2`；作废自动关闭告警；适配器新增可选 `cancel_label`。迁移 `adfa6ae3c857`（回退会删除已作废的运单历史）。
 - 批量出单 `POST /shipments/batch`（各自最低价或统一渠道，逐单复用幂等出单，重复提交不重出）与合并面单 `POST /shipments/labels/batch.pdf`（多页 100×150 mm）。

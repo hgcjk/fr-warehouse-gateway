@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 
 import { api, errorMessage } from '@/api/client'
 
-export type Role = 'viewer' | 'operator'
+export type Role = 'viewer' | 'operator' | 'admin'
 
 interface Session {
   token: string
@@ -34,7 +34,9 @@ function parseSession(raw: string): Session | null {
       value.token === '' ||
       typeof value.username !== 'string' ||
       value.username === '' ||
-      (value.role !== 'viewer' && value.role !== 'operator') ||
+      (value.role !== 'viewer' &&
+        value.role !== 'operator' &&
+        value.role !== 'admin') ||
       typeof value.expiresAt !== 'string' ||
       isExpired(value.expiresAt)
     ) {
@@ -74,7 +76,10 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn = computed(
     () => session.value !== null && !isExpired(session.value.expiresAt),
   )
-  const canOperate = computed(() => session.value?.role === 'operator')
+  const canOperate = computed(
+    () => session.value?.role === 'operator' || session.value?.role === 'admin',
+  )
+  const isAdmin = computed(() => session.value?.role === 'admin')
 
   let expiryTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -142,5 +147,5 @@ export const useAuthStore = defineStore('auth', () => {
 
   scheduleExpiry()
 
-  return { user, token, isLoggedIn, canOperate, login, logout }
+  return { user, token, isLoggedIn, canOperate, isAdmin, login, logout }
 })
