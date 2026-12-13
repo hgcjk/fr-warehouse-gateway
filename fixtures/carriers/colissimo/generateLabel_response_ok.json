@@ -1,0 +1,15 @@
+{
+  "messages": [
+    {
+      "id": "0",
+      "type": "INFO",
+      "messageContent": "La requête a été traitée avec succès"
+    }
+  ],
+  "labelV2Response": {
+    "parcelNumber": "6A00000000001",
+    "parcelNumberPartner": null,
+    "pdfUrl": null
+  },
+  "label": "JVBERi0xLjQKJSBERU1PTlNUUkFUSU9OIC0gbW9jayBDb2xpc3NpbW8gbGFiZWwKJSVFT0YK"
+}

@@ -1,0 +1,34 @@
+<?xml version="1.0" ?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <WSI2_CreationEtiquette xmlns="http://www.mondialrelay.fr/webservice/">
+      <Enseigne>MOCKMR01</Enseigne>
+      <ModeCol>CCC</ModeCol>
+      <ModeLiv>24R</ModeLiv>
+      <NDossier>OW-DEMO-A001</NDossier>
+      <NClient/>
+      <Expe_Langage>FR</Expe_Langage>
+      <Expe_Ad1>ENTREPOT DEMO</Expe_Ad1>
+      <Expe_Ad3>12 RUE DES DOCKS</Expe_Ad3>
+      <Expe_Ville>SAINT-DENIS</Expe_Ville>
+      <Expe_CP>93200</Expe_CP>
+      <Expe_Pays>FR</Expe_Pays>
+      <Expe_Tel1>0102030405</Expe_Tel1>
+      <Dest_Langage>FR</Dest_Langage>
+      <Dest_Ad1>CAMILLE MARTIN</Dest_Ad1>
+      <Dest_Ad3>3 COURS NAPOLEON</Dest_Ad3>
+      <Dest_Ville>AJACCIO</Dest_Ville>
+      <Dest_CP>20000</Dest_CP>
+      <Dest_Pays>FR</Dest_Pays>
+      <Dest_Tel1>0601020304</Dest_Tel1>
+      <Dest_Mail>camille.martin@example.com</Dest_Mail>
+      <Poids>2300</Poids>
+      <NbColis>1</NbColis>
+      <CRT_Valeur>0</CRT_Valeur>
+      <Longueur>30</Longueur>
+      <LIV_Rel_Pays>FR</LIV_Rel_Pays>
+      <LIV_Rel>020563</LIV_Rel>
+      <Security>1C9C562CFD412EBCFA7857CA70D392F4</Security>
+    </WSI2_CreationEtiquette>
+  </soap:Body>
+</soap:Envelope>

@@ -1,0 +1,25 @@
+{
+  "lang": "fr_FR",
+  "scope": "open",
+  "returnCode": 200,
+  "shipment": {
+    "idShip": "6A00000000001",
+    "holder": 4,
+    "product": "colissimo",
+    "isFinal": false,
+    "entryDate": "2026-12-14T09:12:00+01:00",
+    "event": [
+      {"order": 3, "code": "ET1", "label": "Votre colis est en cours d'acheminement.", "date": "2026-12-15T06:40:00+01:00"},
+      {"order": 2, "code": "PC1", "label": "Votre colis a été déposé après l'heure limite de dépôt. Il sera expédié dès le prochain jour ouvré.", "date": "2026-12-14T18:05:00+01:00"},
+      {"order": 1, "code": "DR1", "label": "Votre colis est prêt à être expédié, il va être remis à notre transporteur.", "date": "2026-12-14T09:12:00+01:00"}
+    ],
+    "timeline": [
+      {"shortLabel": "Colis pris en charge", "id": 1, "status": true, "type": 1},
+      {"shortLabel": "En cours d'acheminement", "id": 2, "status": true, "type": 1},
+      {"shortLabel": "Arrivé sur le site de distribution", "id": 3, "status": false, "type": 0},
+      {"shortLabel": "En cours de livraison", "id": 4, "status": false, "type": 0},
+      {"shortLabel": "Livré", "id": 5, "status": false, "type": 0}
+    ],
+    "contextData": {"deliveryChoice": {"deliveryChoice": 0}, "originCountry": "FR", "arrivalCountry": "FR"}
+  }
+}

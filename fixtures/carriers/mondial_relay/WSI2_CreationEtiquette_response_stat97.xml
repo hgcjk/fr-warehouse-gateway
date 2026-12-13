@@ -1,0 +1,10 @@
+<?xml version="1.0" ?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <WSI2_CreationEtiquetteResponse xmlns="http://www.mondialrelay.fr/webservice/">
+      <WSI2_CreationEtiquetteResult>
+        <STAT>97</STAT>
+      </WSI2_CreationEtiquetteResult>
+    </WSI2_CreationEtiquetteResponse>
+  </soap:Body>
+</soap:Envelope>

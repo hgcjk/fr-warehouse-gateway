@@ -1,0 +1,42 @@
+{
+  "contractNumber": "123456",
+  "password": "<password>",
+  "outputFormat": {
+    "x": 0,
+    "y": 0,
+    "outputPrintingType": "PDF_10x15_300dpi"
+  },
+  "letter": {
+    "service": {
+      "productCode": "DOM",
+      "depositDate": "2026-12-14",
+      "orderNumber": "OW-DEMO-A001",
+      "commercialName": "ENTREPOT DEMO"
+    },
+    "parcel": {
+      "weight": "2.30"
+    },
+    "sender": {
+      "senderParcelRef": "OW-DEMO-A001",
+      "address": {
+        "companyName": "ENTREPOT DEMO",
+        "line2": "12 rue des Docks",
+        "countryCode": "FR",
+        "city": "Saint-Denis",
+        "zipCode": "93200"
+      }
+    },
+    "addressee": {
+      "addresseeParcelRef": "OW-DEMO-A001",
+      "address": {
+        "lastName": "Camille Martin",
+        "line2": "3 cours Napoleon",
+        "countryCode": "FR",
+        "city": "Ajaccio",
+        "zipCode": "20000",
+        "email": "camille.martin@example.com",
+        "mobileNumber": "0601020304"
+      }
+    }
+  }
+}

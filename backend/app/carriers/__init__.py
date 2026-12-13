@@ -1,1 +1,1 @@
-"""模块 3：快递适配层 + 重试降级（核心，深挖）。"""
+"""Module 3: carrier adapter layer (one interface, unified error classes)."""

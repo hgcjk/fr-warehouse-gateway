@@ -1,6 +1,6 @@
 ﻿# 海外仓尾程网关（Overseas Warehouse Gateway）
 
-当前版本：**0.3.0**（`/health`、`POST /quotes` 比价接口与运价引擎；PostgreSQL 数据模型与首个迁移）。开发流程见仓库上级目录的 `海外仓尾程网关 · 软件开发流程（三周版）.md`。
+当前版本：**0.4.0**（`/health`、`POST /quotes` 比价接口与运价引擎；PostgreSQL 数据模型与首个迁移；快递适配层接口、错误分类与 Colissimo / Mondial Relay 模拟服务）。开发流程见仓库上级目录的 `海外仓尾程网关 · 软件开发流程（三周版）.md`。
 
 以下命令都在 `storage_v1\backend` 目录下执行。
 
@@ -72,6 +72,15 @@ requirements.lock  实际安装版本的完整锁定清单
 | 测试与规范（dev） | ruff | 代码检查与格式化 | 0.17.7 |
 
 间接依赖（pydantic、starlette 等）的版本见 `requirements.lock`。
+
+## 模拟快递服务
+v1 出单对接本地模拟服务（报文格式按公开文档，见 `../fixtures/carriers/`）：
+```powershell
+uvicorn mock_services.colissimo:app --port 8081
+uvicorn mock_services.mondial_relay:app --port 8082
+```
+模拟服务的合同号 / 品牌 / 私钥读环境变量 `COLISSIMO_CONTRACT_NUMBER`、`COLISSIMO_PASSWORD`、`MONDIAL_RELAY_ENSEIGNE`、`MONDIAL_RELAY_PRIVATE_KEY`，与 `.env` 里后端用的值保持一致即可。
+参考号后缀可触发故障场景：`-SIM500`、`-SIM429`、`-SIMTIMEOUT`（已出单但超时），Mondial Relay 另有 `-SIM99`、`-SIM80`。
 
 ## 数据库（PostgreSQL，见 docs/adr/0001）
 本地用 Docker 起 PostgreSQL 17（需先打开 Docker Desktop）：

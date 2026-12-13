@@ -1,0 +1,12 @@
+<?xml version="1.0" ?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <WSI2_CreationEtiquetteResponse xmlns="http://www.mondialrelay.fr/webservice/">
+      <WSI2_CreationEtiquetteResult>
+        <STAT>0</STAT>
+        <ExpeditionNum>00000001</ExpeditionNum>
+        <URL_Etiquette>/ww2/PDF/StickerMaker2.aspx?ens=MOCKMR01&amp;expedition=00000001&amp;format=10x15</URL_Etiquette>
+      </WSI2_CreationEtiquetteResult>
+    </WSI2_CreationEtiquetteResponse>
+  </soap:Body>
+</soap:Envelope>

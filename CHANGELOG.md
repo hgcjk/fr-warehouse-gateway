@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+### Added
+- 快递适配层（模块 3，`app/carriers/`）：`CarrierAdapter` 接口（`quote` / `create_label` / `find_label` / `track` / `find_pickup_points`）；统一错误分类 `RetryableError`、`RateLimitedError`（带 `retry_after`）、`PermanentError`、`UnknownOutcomeError`（出单读超时）、`CarrierDisabledError`、`LookupNotSupportedError`；HTTP 状态与传输异常的统一翻译，连接 3 s / 读 10 s 超时。
+- Colissimo 适配器（SLS `generateLabel` 报文，参考号放 `orderNumber`，可按参考号查单）与 Mondial Relay 适配器（SOAP `WSI2_CreationEtiquette`，MD5 安全码，`STAT` 码翻译成错误分类）。
+- Chronopost、DPD、GLS 桩（调用即“渠道未启用”）；渠道注册表 `build_registry`。
+- 模拟服务 `mock_services/colissimo.py`、`mock_services/mondial_relay.py`：可在测试中进程内调用，也可用 uvicorn 起 HTTP 服务；能复现 500、429、HTTP 200 + STAT 错误码、“超时但已出单”。
+- 报文样本 `fixtures/carriers/`（Colissimo、Mondial Relay、La Poste Suivi v2），各目录 README 注明参照文档与模拟简化之处。
+- 契约测试 54 个（`tests/contract/`）。
+- 实测记录：Mondial Relay 公开测试凭证 `BDTEST13` 查自提点返回 `STAT 95`（见 `fixtures/carriers/mondial_relay/README.md`）。
+
+### Changed
+- `app/config.py` 新增渠道配置项（Colissimo / Mondial Relay 地址与凭证），`.env.example` 同步。
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

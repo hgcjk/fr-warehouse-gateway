@@ -21,5 +21,13 @@ class Settings(BaseSettings):
     # Time zone used for the default quote date.
     business_timezone: str = "Europe/Paris"
 
+    # Carriers (ADR 0003). In v1 label creation goes to the local mock services.
+    colissimo_base_url: str = "http://localhost:8081"
+    colissimo_contract_number: str = ""
+    colissimo_password: str = ""
+    mondial_relay_base_url: str = "http://localhost:8082/Web_Services.asmx"
+    mondial_relay_enseigne: str = ""
+    mondial_relay_private_key: str = ""
+
 
 settings = Settings()

@@ -1,0 +1,19 @@
+{
+  "lang": "fr_FR",
+  "scope": "open",
+  "returnCode": 200,
+  "shipment": {
+    "idShip": "6A00000000003",
+    "holder": 4,
+    "product": "colissimo",
+    "isFinal": true,
+    "entryDate": "2026-12-14T09:12:00+01:00",
+    "deliveryDate": "2026-12-16T12:31:00+01:00",
+    "event": [
+      {"order": 4, "code": "DI1", "label": "Votre colis est livré.", "date": "2026-12-16T12:31:00+01:00"},
+      {"order": 3, "code": "MD2", "label": "Votre colis est en cours de livraison.", "date": "2026-12-16T08:02:00+01:00"},
+      {"order": 2, "code": "PC1", "label": "Votre colis est pris en charge par La Poste.", "date": "2026-12-14T18:05:00+01:00"},
+      {"order": 1, "code": "DR1", "label": "Votre colis est prêt à être expédié, il va être remis à notre transporteur.", "date": "2026-12-14T09:12:00+01:00"}
+    ]
+  }
+}
