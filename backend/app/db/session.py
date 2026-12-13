@@ -1,1 +1,17 @@
-"""engine 与 Session 工厂，连接串从 app.config 读取。"""
+"""Engine and Session factory; the connection string comes from app.config."""
+
+from collections.abc import Iterator
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.config import settings
+
+engine = create_engine(settings.database_url, pool_pre_ping=True)
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+
+def get_session() -> Iterator[Session]:
+    """FastAPI dependency: one session per request."""
+    with SessionLocal() as session:
+        yield session

@@ -16,13 +16,19 @@ if config.config_file_name is not None:
 # Take the database URL from app settings (.env / DATABASE_URL) instead of alembic.ini.
 from app.config import settings  # noqa: E402
 
-config.set_main_option("sqlalchemy.url", settings.database_url)
+# Tests pass their own URL through config.attributes.
+config.set_main_option(
+    "sqlalchemy.url", config.attributes.get("database_url", settings.database_url)
+)
 
 # add your model's MetaData object here
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
-target_metadata = None
+import app.models  # noqa: E402,F401  (registers all tables)
+from app.db.base import Base  # noqa: E402
+
+target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -68,7 +74,9 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(
+            connection=connection, target_metadata=target_metadata, compare_type=True
+        )
 
         with context.begin_transaction():
             context.run_migrations()

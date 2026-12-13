@@ -1,6 +1,6 @@
 ﻿# 海外仓尾程网关（Overseas Warehouse Gateway）
 
-当前版本：**0.2.0**（`/health`、`POST /quotes` 比价接口与运价引擎）。开发流程见仓库上级目录的 `海外仓尾程网关 · 软件开发流程（三周版）.md`。
+当前版本：**0.3.0**（`/health`、`POST /quotes` 比价接口与运价引擎；PostgreSQL 数据模型与首个迁移）。开发流程见仓库上级目录的 `海外仓尾程网关 · 软件开发流程（三周版）.md`。
 
 以下命令都在 `storage_v1\backend` 目录下执行。
 
@@ -73,5 +73,13 @@ requirements.lock  实际安装版本的完整锁定清单
 
 间接依赖（pydantic、starlette 等）的版本见 `requirements.lock`。
 
-## 尚未安装的服务
-本版本只装了 Python 客户端，**PostgreSQL 和 Redis 服务本身尚未安装**。`/health` 和测试不依赖它们；本地开发默认用 SQLite（见 `.env.example`）。需要时再用 Docker 或本机安装补上，并修改 `.env` 中的 `DATABASE_URL` / `REDIS_URL`。
+## 数据库（PostgreSQL，见 docs/adr/0001）
+本地用 Docker 起 PostgreSQL 17（需先打开 Docker Desktop）：
+```powershell
+docker compose -f ..\deploy\docker-compose.yml up -d --wait   # 库 warehouse，另建测试库 warehouse_test
+.\.venv\Scripts\alembic.exe upgrade head                       # 建表
+docker compose -f ..\deploy\docker-compose.yml down             # 用完关掉（数据保留在卷 pgdata 里）
+```
+连接串在 `.env` 的 `DATABASE_URL` / `TEST_DATABASE_URL`。打了 `pg` 标记的测试连 `TEST_DATABASE_URL`，每次测试会话先清空该库再跑全部迁移；连不上时这些测试会跳过并说明原因（CI 里必跑）。
+
+Redis 服务尚未安装，目前也没有代码用到它。

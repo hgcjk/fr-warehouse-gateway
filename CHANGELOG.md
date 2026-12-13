@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+### Added
+- `deploy/docker-compose.yml`：本地 PostgreSQL 17（库 `warehouse`，初始化脚本另建测试库 `warehouse_test`）。
+- 数据模型（`app/models/`）：merchants、users、orders、shipments（业务键 `(merchant_id, order_ref)` 唯一、`reference` 唯一、状态检查约束）、tracking_events、alerts（`(shipment_id, alert_type)` 唯一）；统一约束命名规则。
+- 首个 Alembic 迁移 `199b13139f9c_initial_schema`。
+- `app/db/`：`Base`、engine、`get_session` 依赖。
+- PostgreSQL 集成测试（`pg` 标记）：`ON CONFLICT DO NOTHING` 只保留一条出单记录、各唯一/检查约束、金额精度、迁移与模型无差异。
+
+### Changed
+- 默认数据库从 SQLite 切到 PostgreSQL（`DATABASE_URL`），新增 `TEST_DATABASE_URL`；`.env.example` 同步。
+- `alembic/env.py` 接入模型元数据并比较列类型，测试可通过 `config.attributes` 传入数据库地址。
+
 ## [0.2.0] - 2026-12-13
 
 ### Added
