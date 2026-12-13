@@ -8,6 +8,7 @@ the tracking number.
 from __future__ import annotations
 
 import io
+from collections.abc import Iterable
 
 from reportlab.graphics.barcode.code128 import Code128
 from reportlab.lib.units import mm
@@ -66,7 +67,36 @@ def render_label(*, shipment: Shipment, order: Order, sender: Address) -> bytes:
     buffer = io.BytesIO()
     surface = canvas.Canvas(buffer, pagesize=(PAGE_WIDTH, PAGE_HEIGHT))
     surface.setTitle(f"Label {_latin1(shipment.reference)}")
+    draw_label_page(surface, shipment=shipment, order=order, sender=sender)
+    surface.showPage()
+    surface.save()
+    return buffer.getvalue()
 
+
+def render_labels(labels: Iterable[tuple[Shipment, Order]], *, sender: Address) -> bytes:
+    """Render one 100 x 150 mm page per item, in the given order, into one PDF.
+
+    Every page is drawn on a single canvas, so no PDF merging library is needed:
+    reportlab emits one page per ``showPage`` call.
+    """
+    buffer = io.BytesIO()
+    surface = canvas.Canvas(buffer, pagesize=(PAGE_WIDTH, PAGE_HEIGHT))
+    surface.setTitle("Labels")
+    page_count = 0
+    for shipment, order in labels:
+        draw_label_page(surface, shipment=shipment, order=order, sender=sender)
+        surface.showPage()
+        page_count += 1
+    if page_count == 0:
+        raise ValueError("at least one label is required to render a PDF")
+    surface.save()
+    return buffer.getvalue()
+
+
+def draw_label_page(
+    surface: canvas.Canvas, *, shipment: Shipment, order: Order, sender: Address
+) -> None:
+    """Draw one label on the current page of the given canvas (the caller paginates)."""
     # Demonstration watermark, drawn first so the shipping data stays readable.
     surface.saveState()
     surface.setFillColorRGB(0.86, 0.86, 0.86)
@@ -164,7 +194,3 @@ def render_label(*, shipment: Shipment, order: Order, sender: Address) -> bytes:
     _draw(surface, MARGIN, 49, f"RÉFÉRENCE : {shipment.reference}", size=8)
     issued = shipment.created_at.date() if shipment.created_at else today()
     _draw(surface, MARGIN, 36, f"DATE : {issued.isoformat()}", size=8)
-
-    surface.showPage()
-    surface.save()
-    return buffer.getvalue()

@@ -402,6 +402,124 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /shipments/batch:
+    post:
+      tags:
+      - shipments
+      summary: Create shipments for several orders in one batch
+      description: 'Create each order one after another; the batch is deliberately serial.
+
+
+        The carriers already throttle us with their own rate limits, so firing the
+
+        orders concurrently would only turn the burst into 429s and retries. Serial
+
+        calls also keep one short transaction and one idempotency key per order: a
+
+        bad order is reported in its own item without rolling back or duplicating
+
+        the others, and replaying the same batch returns the existing shipments.'
+      operationId: create_shipments_batch_shipments_batch_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchShipmentRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchShipmentResult'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+  /shipments/labels/batch.pdf:
+    post:
+      tags:
+      - shipments
+      summary: Download several labels merged into one PDF
+      description: 'Merge one 100 x 150 mm page per printable shipment, in the given order.
+
+
+        Shipments that the caller cannot access (hidden as missing) and shipments
+
+        that are not created yet are skipped and listed in ``X-Skipped-Shipments``.'
+      operationId: download_batch_labels_shipments_labels_batch_pdf_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchLabelsRequest'
+        required: true
+      responses:
+        '200':
+          description: One printable label per page; ids that could not be printed are listed in X-Skipped-Shipments.
+          headers:
+            X-Skipped-Shipments:
+              description: Comma-separated shipment ids that were skipped.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema: {}
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
   /shipments/export.csv:
     get:
       tags:
@@ -1200,6 +1318,159 @@ components:
       - returned
       title: AlertType
       description: The three exception kinds of the first version.
+    BatchLabelsRequest:
+      properties:
+        shipment_ids:
+          items:
+            type: integer
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Shipment Ids
+      type: object
+      required:
+      - shipment_ids
+      title: BatchLabelsRequest
+    BatchShipmentItem:
+      properties:
+        order_ref:
+          type: string
+          title: Order Ref
+        outcome:
+          type: string
+          enum:
+          - created
+          - existing
+          - pending
+          - needs_confirmation
+          - failed
+          - error
+          title: Outcome
+        shipment_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shipment Id
+        tracking_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tracking Number
+        carrier:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Carrier
+        service:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Service
+        price_eur:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Price Eur
+        message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Message
+      type: object
+      required:
+      - order_ref
+      - outcome
+      title: BatchShipmentItem
+    BatchShipmentRequest:
+      properties:
+        merchant_code:
+          type: string
+          maxLength: 32
+          minLength: 1
+          title: Merchant Code
+        order_refs:
+          items:
+            type: string
+          type: array
+          maxItems: 100
+          minItems: 1
+          title: Order Refs
+        mode:
+          type: string
+          enum:
+          - cheapest
+          - fixed
+          title: Mode
+        carrier:
+          anyOf:
+          - type: string
+            maxLength: 32
+            minLength: 1
+          - type: 'null'
+          title: Carrier
+        service:
+          anyOf:
+          - type: string
+            maxLength: 64
+            minLength: 1
+          - type: 'null'
+          title: Service
+        delivery_mode:
+          anyOf:
+          - type: string
+            enum:
+            - home
+            - pickup
+          - type: 'null'
+          title: Delivery Mode
+      type: object
+      required:
+      - merchant_code
+      - order_refs
+      - mode
+      title: BatchShipmentRequest
+    BatchShipmentResult:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/BatchShipmentItem'
+          type: array
+          title: Items
+        summary:
+          $ref: '#/components/schemas/BatchSummary'
+      type: object
+      required:
+      - items
+      - summary
+      title: BatchShipmentResult
+    BatchSummary:
+      properties:
+        created:
+          type: integer
+          title: Created
+          default: 0
+        existing:
+          type: integer
+          title: Existing
+          default: 0
+        pending:
+          type: integer
+          title: Pending
+          default: 0
+        needs_confirmation:
+          type: integer
+          title: Needs Confirmation
+          default: 0
+        failed:
+          type: integer
+          title: Failed
+          default: 0
+        error:
+          type: integer
+          title: Error
+          default: 0
+      type: object
+      title: BatchSummary
     Body_import_orders_csv_orders_import_csv_post:
       properties:
         merchant_code:

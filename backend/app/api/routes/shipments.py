@@ -27,7 +27,7 @@ from app.config import settings
 from app.core.errors import error_responses
 from app.core.security import Principal
 from app.db.session import get_session
-from app.labels.pdf import render_label
+from app.labels.pdf import render_label, render_labels
 from app.models.merchant import Merchant
 from app.models.order import Order
 from app.models.shipment import Shipment, ShipmentStatus
@@ -35,12 +35,17 @@ from app.rating.pipeline import Parcel, Quote, quote_all
 from app.rating.service import get_tariffs, today
 from app.rating.zones import classify_postcode
 from app.schemas.shipments import (
+    BatchLabelsRequest,
+    BatchShipmentItem,
+    BatchShipmentRequest,
+    BatchShipmentResult,
+    BatchSummary,
     FallbackConfirm,
     FallbackOptionOut,
     ShipmentCreate,
     ShipmentOut,
 )
-from app.shipping.idempotency import IdempotencyConflict
+from app.shipping.idempotency import IdempotencyConflict, request_hash
 from app.shipping.quoting import quote_for_request, sender_address
 from app.shipping.service import ShipmentOutcome, ShipmentRequest, ShippingService
 from app.shipping.state_machine import InvalidTransition
@@ -65,6 +70,16 @@ EXPORT_COLUMNS = (
     "fallback_reason",
 )
 EXPORT_BATCH_SIZE = 500
+BATCH_FINGERPRINT_LENGTH = 32
+BATCH_PICKUP_MESSAGE = "批量出单暂不支持自提，需逐单选择自提点"
+BATCH_SUMMARY_FIELDS = (
+    "created",
+    "existing",
+    "pending",
+    "needs_confirmation",
+    "failed",
+    "error",
+)
 
 
 def _error(status_code: int, code: str, message: str) -> HTTPException:
@@ -223,6 +238,131 @@ def _create_status(outcome: ShipmentOutcome) -> int:
     return 202
 
 
+def _batch_fingerprint(body: BatchShipmentRequest, order_refs: list[str]) -> str:
+    """Hash the batch body so every replay of that batch reuses the same keys."""
+    digest = request_hash(
+        {
+            "merchant_code": body.merchant_code,
+            "order_refs": order_refs,
+            "mode": body.mode,
+            "carrier": body.carrier,
+            "service": body.service,
+            "delivery_mode": body.delivery_mode,
+        }
+    )
+    # A 128-bit prefix keeps ``batch:<hash>:<order_ref>`` inside the 128-char column.
+    return digest[:BATCH_FINGERPRINT_LENGTH]
+
+
+def _delivery_mode_of(carrier: str, service: str) -> str | None:
+    return next(
+        (
+            tariff.delivery_mode
+            for tariff in get_tariffs()
+            if tariff.carrier == carrier and tariff.service == service
+        ),
+        None,
+    )
+
+
+def _cheapest_batch_request(
+    merchant: Merchant,
+    order: Order,
+    *,
+    delivery_mode: str,
+    idempotency_key: str,
+) -> ShipmentRequest:
+    """Pick the cheapest available quote in the requested delivery mode."""
+    request = _request_from_order(
+        merchant,
+        order,
+        carrier="",
+        service="",
+        idempotency_key=idempotency_key,
+    )
+    candidates = [
+        quote
+        for quote in quote_for_request(request)
+        if quote.delivery_mode == delivery_mode
+    ]
+    if not candidates:
+        raise _error(
+            422,
+            "no_available_quote",
+            f"订单 {order.order_ref} 没有可用的{delivery_mode}报价",
+        )
+    cheapest = min(candidates, key=lambda quote: quote.price)
+    return replace(
+        request,
+        carrier=cheapest.carrier,
+        service=cheapest.service,
+        price_eur=cheapest.price,
+        delivery_mode=cheapest.delivery_mode,
+    )
+
+
+def _fixed_batch_request(
+    merchant: Merchant,
+    order: Order,
+    *,
+    carrier: str,
+    service: str,
+    idempotency_key: str,
+) -> ShipmentRequest:
+    """Price the channel fixed by the caller for this order."""
+    request = _request_from_order(
+        merchant,
+        order,
+        carrier=carrier,
+        service=service,
+        idempotency_key=idempotency_key,
+    )
+    quote = _selected_quote_or_422(request, carrier, service)
+    if quote.delivery_mode == "pickup":
+        raise _error(422, "pickup_not_supported", BATCH_PICKUP_MESSAGE)
+    return replace(request, price_eur=quote.price, delivery_mode=quote.delivery_mode)
+
+
+def _batch_outcome_item(
+    session: Session, order_ref: str, outcome: ShipmentOutcome
+) -> BatchShipmentItem:
+    if outcome.status is ShipmentStatus.CREATED:
+        kind = "created" if outcome.created_now else "existing"
+    elif outcome.status is ShipmentStatus.FAILED:
+        kind = "needs_confirmation" if outcome.alternatives else "failed"
+    else:
+        kind = "pending"
+    shipment = _shipment_or_404(session, outcome.shipment_id)
+    return BatchShipmentItem(
+        order_ref=order_ref,
+        outcome=kind,
+        shipment_id=outcome.shipment_id,
+        tracking_number=outcome.tracking_number,
+        carrier=outcome.carrier,
+        service=outcome.service,
+        price_eur=shipment.price_eur,
+        message=outcome.last_error or outcome.fallback_reason,
+    )
+
+
+def _batch_error_item(order_ref: str, message: str) -> BatchShipmentItem:
+    return BatchShipmentItem(order_ref=order_ref, outcome="error", message=message)
+
+
+def _http_error_message(exc: HTTPException) -> str:
+    detail = exc.detail
+    if isinstance(detail, dict):
+        return str(detail.get("message") or detail.get("code") or exc.status_code)
+    return str(detail)
+
+
+def _batch_summary(items: list[BatchShipmentItem]) -> BatchSummary:
+    counts = dict.fromkeys(BATCH_SUMMARY_FIELDS, 0)
+    for item in items:
+        counts[item.outcome] += 1
+    return BatchSummary(**counts)
+
+
 @router.post(
     "",
     response_model=ShipmentOut,
@@ -271,6 +411,128 @@ def create_shipment(
     response.status_code = _create_status(outcome)
     alternatives = tuple(FallbackOptionOut(**asdict(o)) for o in outcome.alternatives)
     return _shipment_out(shipment, alternatives)
+
+
+@router.post(
+    "/batch",
+    response_model=BatchShipmentResult,
+    responses=error_responses(401, 403, 404, 422),
+    summary="Create shipments for several orders in one batch",
+)
+def create_shipments_batch(
+    body: BatchShipmentRequest,
+    session: Annotated[Session, Depends(get_session)],
+    service: Annotated[ShippingService, Depends(get_shipping_service)],
+    principal: Annotated[Principal, Depends(require_operator)],
+) -> BatchShipmentResult:
+    """Create each order one after another; the batch is deliberately serial.
+
+    The carriers already throttle us with their own rate limits, so firing the
+    orders concurrently would only turn the burst into 429s and retries. Serial
+    calls also keep one short transaction and one idempotency key per order: a
+    bad order is reported in its own item without rolling back or duplicating
+    the others, and replaying the same batch returns the existing shipments.
+    """
+    ensure_merchant(principal, body.merchant_code)
+    if body.delivery_mode == "pickup":
+        raise _error(422, "pickup_not_supported", BATCH_PICKUP_MESSAGE)
+    if body.mode == "fixed" and _delivery_mode_of(body.carrier, body.service) == "pickup":
+        raise _error(422, "pickup_not_supported", BATCH_PICKUP_MESSAGE)
+
+    merchant = _merchant_or_404(session, body.merchant_code)
+    order_refs = list(dict.fromkeys(body.order_refs))
+    fingerprint = _batch_fingerprint(body, order_refs)
+    items: list[BatchShipmentItem] = []
+    for order_ref in order_refs:
+        idempotency_key = f"batch:{fingerprint}:{order_ref}"
+        try:
+            order = _order_or_404(session, merchant.id, order_ref)
+            if body.mode == "cheapest":
+                request = _cheapest_batch_request(
+                    merchant,
+                    order,
+                    delivery_mode=body.delivery_mode or "home",
+                    idempotency_key=idempotency_key,
+                )
+            else:
+                request = _fixed_batch_request(
+                    merchant,
+                    order,
+                    carrier=body.carrier,
+                    service=body.service,
+                    idempotency_key=idempotency_key,
+                )
+            outcome = service.create(request)
+            items.append(_batch_outcome_item(session, order_ref, outcome))
+        except IdempotencyConflict:
+            items.append(
+                _batch_error_item(order_ref, "同一订单已存在不同的出单请求，无法重放")
+            )
+        except HTTPException as exc:
+            items.append(_batch_error_item(order_ref, _http_error_message(exc)))
+        except Exception:
+            logger.exception("Batch shipment failed for order %s", order_ref)
+            items.append(_batch_error_item(order_ref, "出单失败"))
+    return BatchShipmentResult(items=items, summary=_batch_summary(items))
+
+
+@router.post(
+    "/labels/batch.pdf",
+    responses={
+        200: {
+            "description": "One printable label per page; ids that could not be printed "
+            "are listed in X-Skipped-Shipments.",
+            "headers": {
+                "X-Skipped-Shipments": {
+                    "description": "Comma-separated shipment ids that were skipped.",
+                    "schema": {"type": "string"},
+                }
+            },
+            "content": {
+                "application/pdf": {"schema": {"type": "string", "format": "binary"}}
+            },
+        },
+        **error_responses(401, 403, 409, 422),
+    },
+    summary="Download several labels merged into one PDF",
+)
+def download_batch_labels(
+    body: BatchLabelsRequest,
+    session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_viewer)],
+) -> Response:
+    """Merge one 100 x 150 mm page per printable shipment, in the given order.
+
+    Shipments that the caller cannot access (hidden as missing) and shipments
+    that are not created yet are skipped and listed in ``X-Skipped-Shipments``.
+    """
+    pages: list[tuple[Shipment, Order]] = []
+    skipped: list[int] = []
+    for shipment_id in body.shipment_ids:
+        try:
+            shipment = ensure_shipment_access(session, principal, shipment_id)
+        except HTTPException as exc:
+            if exc.status_code == 404:
+                skipped.append(shipment_id)
+                continue
+            raise
+        if shipment.status != ShipmentStatus.CREATED.value:
+            skipped.append(shipment_id)
+            continue
+        pages.append((shipment, _order_for_shipment(session, shipment)))
+    if not pages:
+        raise _error(409, "no_printable_labels", "所选出单都没有可打印的面单")
+
+    pdf = render_labels(pages, sender=sender_address())
+    filename = f"labels-{datetime.now(BUSINESS_TZ):%Y%m%d}.pdf"
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Skipped-Shipments": ",".join(str(shipment_id) for shipment_id in skipped),
+        },
+    )
 
 
 def _paris_timestamp(value: datetime) -> str:
