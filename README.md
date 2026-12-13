@@ -1,0 +1,30 @@
+# storage_v1 · 海外仓尾程网关
+
+从这一版开始，项目的所有东西都放在这里（git 仓库根）。当前版本 **0.1.1**：后端骨架可运行（`/health`），其余模块还是占位文件。
+开发流程见上级目录的《海外仓尾程网关 · 软件开发流程（三周版）》。
+
+```
+storage_v1/
+├─ backend/                FastAPI 后端
+│  ├─ app/
+│  │  ├─ api/routes/       REST 路由（auth、quotes、orders、labels、pickup_points、tracking、alerts）
+│  │  ├─ core/             鉴权、日志、错误格式
+│  │  ├─ db/  models/  schemas/
+│  │  ├─ rating/           模块 1 运价规则引擎
+│  │  ├─ shipping/         模块 2 出单幂等
+│  │  ├─ carriers/         模块 3 适配层 + 重试降级（colissimo、mondial_relay 做扎实，其余为桩）
+│  │  ├─ tracking/         模块 4 轨迹异常判定
+│  │  ├─ labels/  imports/  jobs/
+│  ├─ mock_services/       Colissimo、Mondial Relay 模拟服务
+│  ├─ scripts/             种子数据、导出 openapi、端到端脚本
+│  ├─ tests/               unit / integration / contract
+│  └─ alembic/versions/    数据库迁移
+├─ frontend/               Vue 3 + TS + Vite + Element Plus（第 1 周用 Vite 生成）
+├─ api/                    openapi.yaml（由后端代码导出，前端据此生成 TS 客户端）
+├─ fixtures/               渠道报文样本、价目表、示例订单
+├─ docs/                   stories、adr、retro、data-model.md
+├─ deploy/                 docker-compose、Caddyfile
+└─ .github/                CI 工作流、PR 模板
+```
+
+后端的安装、启动和依赖清单见 [backend/README.md](backend/README.md)；开发规则见 [CLAUDE.md](CLAUDE.md)，变更记录见 [CHANGELOG.md](CHANGELOG.md)。

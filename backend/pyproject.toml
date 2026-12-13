@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "overseas-warehouse"
+version = "0.1.1"
+description = "海外仓尾程网关 / 中台"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    # Web & config
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic-settings>=2.4",
+    "python-multipart>=0.0.9",
+    # Database & migrations
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "psycopg[binary]>=3.2",
+    # Cache & scheduling
+    "redis>=5.0",
+    "apscheduler>=3.10",
+    # Labels (PDF), barcodes, billing export
+    "reportlab>=4.2",
+    "python-barcode[images]>=0.15",
+    "pillow>=10.4",
+    "openpyxl>=3.1",
+    "jinja2>=3.1",
+    # HTTP client
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
