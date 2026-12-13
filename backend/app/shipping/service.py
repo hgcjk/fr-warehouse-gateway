@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import select, update
@@ -20,6 +20,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.carriers.base import Address, CarrierAdapter, LabelRequest
 from app.carriers.errors import CarrierError, RetryableError, UnknownOutcomeError
 from app.carriers.fallback import FallbackDecision, FallbackOption, FallbackPolicy, decide
+from app.models.merchant import Merchant
+from app.models.order import Order
 from app.models.shipment import Shipment, ShipmentStatus
 from app.rating.pipeline import Parcel, Quote
 from app.shipping.idempotency import claim, make_reference, request_hash
@@ -307,6 +309,100 @@ class ShippingService:
             session.commit()
         # The new channel gets the new reference; its own retries and lookup use it.
         return self._call_carrier(shipment_id, req, created_now=created_now)
+
+    def alternatives_for(self, shipment_id: int) -> tuple[FallbackOption, ...]:
+        """Recompute the fallback channels of a failed shipment from today's quotes.
+
+        Alternatives are not stored: prices move with the tariff, so they are rebuilt
+        on every read. A ``confirm`` decision returns every candidate; a ``switch``
+        decision returns its single option so the merchant can still confirm it by
+        hand. Other statuses have no alternatives. This method never writes.
+        """
+        if self.quoter is None:
+            return ()
+        # Imported lazily: app.shipping.quoting imports ShipmentRequest from this module.
+        from app.shipping.quoting import sender_address
+
+        with self.session_factory() as session:
+            shipment = session.get(Shipment, shipment_id)
+            if shipment is None or ShipmentStatus(shipment.status) is not ShipmentStatus.FAILED:
+                return ()
+            merchant = session.get(Merchant, shipment.merchant_id)
+            if merchant is None:
+                return ()
+            order = (
+                session.get(Order, shipment.order_id)
+                if shipment.order_id is not None
+                else None
+            )
+            if order is None:
+                order = session.scalar(
+                    select(Order).where(
+                        Order.merchant_id == shipment.merchant_id,
+                        Order.order_ref == shipment.order_ref,
+                    )
+                )
+            if order is None:
+                return ()
+            failed_carrier = shipment.carrier
+            failed_service = shipment.service
+            failed_price = shipment.price_eur
+            error_text = shipment.last_error or "failed"
+            # The original delivery mode is not stored; the service suffix is the
+            # best guess until today's quote for the same channel confirms it.
+            initial_mode = "pickup" if failed_service.endswith("_pickup") else "home"
+            request = ShipmentRequest(
+                merchant_id=merchant.id,
+                merchant_code=merchant.code,
+                order_ref=order.order_ref,
+                carrier=failed_carrier,
+                service=failed_service,
+                sender=sender_address(),
+                recipient=Address(
+                    name=order.recipient_name,
+                    line1=order.address_line,
+                    postcode=order.postcode,
+                    city=order.city,
+                    country=order.country,
+                ),
+                parcel=Parcel(
+                    weight_kg=order.weight_kg,
+                    length_cm=order.length_cm,
+                    width_cm=order.width_cm,
+                    height_cm=order.height_cm,
+                ),
+                price_eur=failed_price,
+                order_id=order.id,
+                delivery_mode=initial_mode,
+            )
+
+        quotes = self.quoter(request)
+        failed_quote = next(
+            (q for q in quotes if q.carrier == failed_carrier and q.service == failed_service),
+            None,
+        )
+        delivery_mode = (
+            failed_quote.delivery_mode if failed_quote is not None else initial_mode
+        )
+        request = replace(request, delivery_mode=delivery_mode)
+        excluded = {failed_carrier} | {
+            code for code, adapter in self.adapters.items() if not adapter.label_enabled
+        }
+        decision = decide(
+            failed_carrier=failed_carrier,
+            failed_service=failed_service,
+            failed_price=failed_price,
+            delivery_mode=delivery_mode,
+            quotes=quotes,
+            excluded_carriers=excluded,
+            policy=self.fallback_policy,
+            error_text=error_text,
+        )
+        if decision.kind == "switch":
+            return (decision.option,) if decision.option is not None else ()
+        if decision.kind == "confirm":
+            return decision.alternatives
+        return ()
 
     def retry_with(
         self,

@@ -7,7 +7,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app import __version__
-from app.api.routes import alerts, auth, orders, pickup_points, quotes, shipments, tracking
+from app.api.routes import (
+    alerts,
+    auth,
+    dashboard,
+    orders,
+    pickup_points,
+    quotes,
+    shipments,
+    tracking,
+)
 from app.carriers.laposte_suivi import LaPosteSuiviClient
 from app.config import check_production_secret, settings
 from app.core.errors import install_error_handlers
@@ -75,6 +84,7 @@ app.include_router(shipments.router)
 app.include_router(tracking.router)
 app.include_router(alerts.router)
 app.include_router(pickup_points.router)
+app.include_router(dashboard.router)
 
 
 class HealthResponse(BaseModel):

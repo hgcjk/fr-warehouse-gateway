@@ -346,6 +346,62 @@ def test_over_threshold_failure_returns_alternatives_then_confirmation_creates(
     assert backup.create_calls == 1
 
 
+def test_failed_shipment_detail_recomputes_alternatives_and_offers_confirm(
+    client_factory, session_factory, merchant_id
+) -> None:
+    add_order(session_factory, merchant_id, "DETAIL-FALLBACK-1", postcode="20000", city="Ajaccio")
+    primary = FakeAdapter(
+        "colissimo",
+        create_effects=[RetryableError("colissimo", "503")],
+    )
+    backup = FakeAdapter("mondial_relay")
+    client = client_factory({"colissimo": primary, "mondial_relay": backup})
+
+    failed = client.post("/shipments", json=shipment_payload("DETAIL-FALLBACK-1"))
+    assert failed.status_code == 200, failed.text
+    assert failed.json()["status"] == "failed"
+    failed_id = failed.json()["id"]
+
+    # Alternatives are not stored; reopening the details recomputes them.
+    detail = client.get(f"/shipments/{failed_id}")
+
+    assert detail.status_code == 200, detail.text
+    alternatives = detail.json()["alternatives"]
+    assert alternatives
+    option = next(item for item in alternatives if item["carrier"] == "mondial_relay")
+    assert option["service"] == "mondial_relay_home"
+    assert option["delivery_mode"] == "home"
+    assert Decimal(option["extra_eur"]) > Decimal("1.00")
+
+    confirmed = client.post(
+        f"/shipments/{failed_id}/confirm-fallback",
+        json={"carrier": option["carrier"], "service": option["service"]},
+    )
+
+    assert confirmed.status_code == 200, confirmed.text
+    created = confirmed.json()
+    assert created["status"] == "created"
+    assert created["carrier"] == "mondial_relay"
+    assert created["service"] == "mondial_relay_home"
+    assert backup.create_calls == 1
+
+
+def test_created_shipment_detail_has_no_alternatives(
+    client_factory, session_factory, merchant_id
+) -> None:
+    add_order(session_factory, merchant_id, "DETAIL-CREATED-1")
+    client = client_factory({"colissimo": FakeAdapter("colissimo")})
+
+    created = client.post("/shipments", json=shipment_payload("DETAIL-CREATED-1"))
+    assert created.status_code == 201, created.text
+
+    detail = client.get(f"/shipments/{created.json()['id']}")
+
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["status"] == "created"
+    assert detail.json()["alternatives"] == []
+
+
 def test_resolve_settles_an_unknown_shipment(
     client_factory, session_factory, merchant_id
 ) -> None:

@@ -827,6 +827,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /dashboard/summary:
+    get:
+      tags:
+      - dashboard
+      summary: Get the operations dashboard summary
+      operationId: dashboard_summary_dashboard_summary_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: merchant_code
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 32
+          - type: 'null'
+          title: Merchant Code
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummary'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /health:
     get:
       tags:
@@ -965,6 +1010,67 @@ components:
       - label
       - amount
       title: BreakdownLineOut
+    CarrierCount:
+      properties:
+        carrier:
+          type: string
+          title: Carrier
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - carrier
+      - count
+      title: CarrierCount
+    DashboardSummary:
+      properties:
+        pending_orders:
+          type: integer
+          title: Pending Orders
+        shipped_today:
+          type: integer
+          title: Shipped Today
+        failed_shipments:
+          type: integer
+          title: Failed Shipments
+        unknown_shipments:
+          type: integer
+          title: Unknown Shipments
+        open_alerts:
+          type: integer
+          title: Open Alerts
+        by_status:
+          items:
+            $ref: '#/components/schemas/StatusCount'
+          type: array
+          title: By Status
+        by_carrier:
+          items:
+            $ref: '#/components/schemas/CarrierCount'
+          type: array
+          title: By Carrier
+        by_tracking_status:
+          items:
+            $ref: '#/components/schemas/StatusCount'
+          type: array
+          title: By Tracking Status
+        generated_at:
+          type: string
+          format: date-time
+          title: Generated At
+      type: object
+      required:
+      - pending_orders
+      - shipped_today
+      - failed_shipments
+      - unknown_shipments
+      - open_alerts
+      - by_status
+      - by_carrier
+      - by_tracking_status
+      - generated_at
+      title: DashboardSummary
     ErrorResponse:
       properties:
         code:
@@ -1678,6 +1784,19 @@ components:
       - service
       - tracking_number
       title: ShipmentSummary
+    StatusCount:
+      properties:
+        status:
+          type: string
+          title: Status
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - status
+      - count
+      title: StatusCount
     TokenResponse:
       properties:
         access_token:

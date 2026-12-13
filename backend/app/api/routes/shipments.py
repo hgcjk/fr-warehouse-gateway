@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import asdict, replace
 from typing import Annotated
 
@@ -39,6 +40,7 @@ from app.shipping.service import ShipmentOutcome, ShipmentRequest, ShippingServi
 from app.shipping.state_machine import InvalidTransition
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
+logger = logging.getLogger(__name__)
 
 
 def _error(status_code: int, code: str, message: str) -> HTTPException:
@@ -256,9 +258,22 @@ def create_shipment(
 def get_shipment(
     shipment_id: int,
     session: Annotated[Session, Depends(get_session)],
+    service: Annotated[ShippingService, Depends(get_shipping_service)],
     principal: Annotated[Principal, Depends(require_viewer)],
 ) -> ShipmentOut:
-    return _shipment_out(ensure_shipment_access(session, principal, shipment_id))
+    shipment = ensure_shipment_access(session, principal, shipment_id)
+    alternatives: tuple[FallbackOptionOut, ...] = ()
+    if shipment.status == ShipmentStatus.FAILED.value:
+        try:
+            alternatives = tuple(
+                FallbackOptionOut(**asdict(option))
+                for option in service.alternatives_for(shipment_id)
+            )
+        except Exception:
+            # Recomputing quotes is best-effort: a pricing failure must not hide
+            # the shipment detail.
+            logger.exception("Could not recompute alternatives for shipment %s", shipment_id)
+    return _shipment_out(shipment, alternatives)
 
 
 @router.post(
