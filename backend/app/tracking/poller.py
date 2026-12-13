@@ -19,6 +19,8 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.carriers.errors import CarrierError
 from app.carriers.laposte_suivi import LaPosteSuiviClient, SuiviResult
 from app.models import Shipment, ShipmentStatus, TrackingEvent
+from app.tracking.alerts import load_snapshot, sync_alerts
+from app.tracking.rules import evaluate
 from app.tracking.status_map import FINAL_STATUSES, TrackingStatus
 
 logger = logging.getLogger(__name__)
@@ -71,11 +73,13 @@ class TrackingPoller:
         client: LaPosteSuiviClient,
         *,
         batch_size: int = 50,
+        stale_business_days: int = 3,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.session_factory = session_factory
         self.client = client
         self.batch_size = batch_size
+        self.stale_business_days = stale_business_days
         self.clock = clock
 
     def run_once(self) -> PollStats:
@@ -157,5 +161,15 @@ class TrackingPoller:
                 if result.events:
                     shipment.tracking_status = result.events[-1].status.value
                 shipment.last_polled_at = polled_at
+                # Alerts follow the fresh events in the same transaction, so a
+                # delivery failure shows up as soon as the poll sees it.
+                snapshot = load_snapshot(session, shipment_id)
+                if snapshot is not None:
+                    results = evaluate(
+                        snapshot,
+                        polled_at,
+                        stale_business_days=self.stale_business_days,
+                    )
+                    sync_alerts(session, snapshot, results, polled_at)
             session.commit()
         return inserted

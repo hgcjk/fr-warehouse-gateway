@@ -57,6 +57,8 @@ class Settings(BaseSettings):
 
     # Background tracking poll. Off by default so tests and the API stay quiet.
     enable_scheduler: bool = False
+    # Business days without a new event before the "stale" alert opens.
+    tracking_stale_business_days: int = 3
 
 
 settings = Settings()

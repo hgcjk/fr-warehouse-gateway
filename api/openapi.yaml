@@ -360,6 +360,126 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /shipments/{shipment_id}/tracking:
+    get:
+      tags:
+      - tracking
+      summary: Get the tracking timeline of a shipment
+      operationId: get_tracking_shipments__shipment_id__tracking_get
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Shipment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingOut'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /alerts:
+    get:
+      tags:
+      - alerts
+      summary: List alerts
+      operationId: list_alerts_alerts_get
+      parameters:
+      - name: state
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - open
+            - resolved
+            type: string
+          - type: 'null'
+          title: State
+      - name: alert_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Alert Type
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertPage'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /alerts/{alert_id}/resolve:
+    post:
+      tags:
+      - alerts
+      summary: Resolve an alert by hand
+      operationId: resolve_alert_alerts__alert_id__resolve_post
+      parameters:
+      - name: alert_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Alert Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertOut'
+        '404':
+          description: 资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /pickup-points:
     get:
       tags:
@@ -452,6 +572,90 @@ paths:
                 $ref: '#/components/schemas/HealthResponse'
 components:
   schemas:
+    AlertOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        shipment_id:
+          type: integer
+          title: Shipment Id
+        order_ref:
+          type: string
+          title: Order Ref
+        carrier:
+          type: string
+          title: Carrier
+        tracking_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tracking Number
+        alert_type:
+          $ref: '#/components/schemas/AlertType'
+        state:
+          type: string
+          enum:
+          - open
+          - resolved
+          title: State
+        detail:
+          type: string
+          title: Detail
+        opened_at:
+          type: string
+          format: date-time
+          title: Opened At
+        resolved_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Resolved At
+      type: object
+      required:
+      - id
+      - shipment_id
+      - order_ref
+      - carrier
+      - tracking_number
+      - alert_type
+      - state
+      - detail
+      - opened_at
+      - resolved_at
+      title: AlertOut
+    AlertPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AlertOut'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        page_size:
+          type: integer
+          title: Page Size
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: AlertPage
+    AlertType:
+      type: string
+      enum:
+      - stale
+      - delivery_failed
+      - returned
+      title: AlertType
+      description: The three exception kinds of the first version.
     Body_import_orders_csv_orders_import_csv_post:
       properties:
         merchant_code:
@@ -1168,6 +1372,62 @@ components:
       - service
       - tracking_number
       title: ShipmentSummary
+    TrackingEventOut:
+      properties:
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+        code:
+          type: string
+          title: Code
+        status:
+          type: string
+          title: Status
+        label:
+          type: string
+          title: Label
+      type: object
+      required:
+      - occurred_at
+      - code
+      - status
+      - label
+      title: TrackingEventOut
+    TrackingOut:
+      properties:
+        shipment_id:
+          type: integer
+          title: Shipment Id
+        tracking_number:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tracking Number
+        tracking_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tracking Status
+        last_polled_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Polled At
+        events:
+          items:
+            $ref: '#/components/schemas/TrackingEventOut'
+          type: array
+          title: Events
+      type: object
+      required:
+      - shipment_id
+      - tracking_number
+      - tracking_status
+      - last_polled_at
+      - events
+      title: TrackingOut
     UnavailableOut:
       properties:
         carrier:

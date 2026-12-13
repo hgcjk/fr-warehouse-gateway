@@ -6,12 +6,13 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app import __version__
-from app.api.routes import orders, pickup_points, quotes, shipments
+from app.api.routes import alerts, orders, pickup_points, quotes, shipments, tracking
 from app.carriers.laposte_suivi import LaPosteSuiviClient
 from app.config import settings
 from app.core.errors import install_error_handlers
 from app.db.session import SessionLocal
 from app.jobs.scheduler import build_scheduler
+from app.tracking.alerts import AlertEvaluator
 from app.tracking.poller import TrackingPoller
 
 
@@ -29,8 +30,13 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
                 settings.laposte_suivi_base_url,
                 settings.laposte_okapi_key,
             ),
+            stale_business_days=settings.tracking_stale_business_days,
         )
-        scheduler = build_scheduler(poller)
+        evaluator = AlertEvaluator(
+            SessionLocal,
+            stale_business_days=settings.tracking_stale_business_days,
+        )
+        scheduler = build_scheduler(poller, evaluator)
         scheduler.start()
     try:
         yield
@@ -46,6 +52,8 @@ install_error_handlers(app)
 app.include_router(quotes.router)
 app.include_router(orders.router)
 app.include_router(shipments.router)
+app.include_router(tracking.router)
+app.include_router(alerts.router)
 app.include_router(pickup_points.router)
 
 

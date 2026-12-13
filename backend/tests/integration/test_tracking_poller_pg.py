@@ -34,7 +34,7 @@ def truncate(session_factory) -> None:
     with session_factory() as session:
         session.execute(
             text(
-                "TRUNCATE tracking_events, shipments, orders, merchants "
+                "TRUNCATE alerts, tracking_events, shipments, orders, merchants "
                 "RESTART IDENTITY CASCADE"
             )
         )
