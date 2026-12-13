@@ -1,0 +1,5 @@
+# Files executed or parsed inside Linux containers must keep LF endings.
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+*.yml text eol=lf
+Dockerfile text eol=lf
