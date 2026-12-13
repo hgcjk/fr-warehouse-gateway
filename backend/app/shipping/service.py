@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import select, update
@@ -54,21 +54,20 @@ class ShipmentRequest:
     delivery_mode: str = "home"
 
     def fingerprint(self) -> str:
-        """SHA-256 over every business field; the Idempotency-Key itself is excluded."""
+        """SHA-256 over the caller's business intent only; the key itself is excluded.
+
+        Price comes from the tariff of the day and the sender from configuration,
+        so including them (or the order's recipient/parcel data) would turn a
+        harmless pricing or config change into a spurious replay conflict.
+        """
         return request_hash(
             {
-                "merchant_id": self.merchant_id,
                 "merchant_code": self.merchant_code,
                 "order_ref": self.order_ref,
                 "carrier": self.carrier,
                 "service": self.service,
-                "sender": asdict(self.sender),
-                "recipient": asdict(self.recipient),
-                "parcel": asdict(self.parcel),
-                "price_eur": self.price_eur,
-                "pickup_point_id": self.pickup_point_id,
-                "order_id": self.order_id,
                 "delivery_mode": self.delivery_mode,
+                "pickup_point_id": self.pickup_point_id,
             }
         )
 

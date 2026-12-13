@@ -9,7 +9,12 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.auth_deps import ensure_merchant, require_operator, require_viewer
+from app.api.auth_deps import (
+    ensure_merchant,
+    ensure_shipment_access,
+    require_operator,
+    require_viewer,
+)
 from app.api.deps import get_shipping_service
 from app.carriers.base import Address
 from app.core.errors import error_responses
@@ -246,21 +251,20 @@ def create_shipment(
     "/{shipment_id}",
     response_model=ShipmentOut,
     responses=error_responses(401, 403, 404),
-    dependencies=[Depends(require_viewer)],
     summary="Get a shipment",
 )
 def get_shipment(
     shipment_id: int,
     session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_viewer)],
 ) -> ShipmentOut:
-    return _shipment_out(_shipment_or_404(session, shipment_id))
+    return _shipment_out(ensure_shipment_access(session, principal, shipment_id))
 
 
 @router.post(
     "/{shipment_id}/confirm-fallback",
     response_model=ShipmentOut,
     responses=error_responses(401, 403, 404, 409, 422),
-    dependencies=[Depends(require_operator)],
     summary="Confirm a fallback channel for a failed shipment",
 )
 def confirm_fallback(
@@ -268,8 +272,9 @@ def confirm_fallback(
     body: FallbackConfirm,
     session: Annotated[Session, Depends(get_session)],
     service: Annotated[ShippingService, Depends(get_shipping_service)],
+    principal: Annotated[Principal, Depends(require_operator)],
 ) -> ShipmentOut:
-    shipment = _shipment_or_404(session, shipment_id)
+    shipment = ensure_shipment_access(session, principal, shipment_id)
     request = _restored_request(session, shipment, body.carrier, body.service)
     try:
         service.retry_with(shipment_id, body.carrier, body.service, request)
@@ -286,15 +291,15 @@ def confirm_fallback(
     "/{shipment_id}/resolve",
     response_model=ShipmentOut,
     responses=error_responses(401, 403, 404, 409, 422),
-    dependencies=[Depends(require_operator)],
     summary="Settle an unknown shipment by looking the label up",
 )
 def resolve_unknown(
     shipment_id: int,
     session: Annotated[Session, Depends(get_session)],
     service: Annotated[ShippingService, Depends(get_shipping_service)],
+    principal: Annotated[Principal, Depends(require_operator)],
 ) -> ShipmentOut:
-    shipment = _shipment_or_404(session, shipment_id)
+    shipment = ensure_shipment_access(session, principal, shipment_id)
     request = _restored_request(session, shipment, shipment.carrier, shipment.service)
     try:
         service.resolve_unknown(shipment_id, request)
@@ -308,14 +313,14 @@ def resolve_unknown(
 @router.get(
     "/{shipment_id}/label.pdf",
     responses=error_responses(401, 403, 404, 409),
-    dependencies=[Depends(require_viewer)],
     summary="Download the label PDF",
 )
 def download_label(
     shipment_id: int,
     session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_viewer)],
 ) -> Response:
-    shipment = _shipment_or_404(session, shipment_id)
+    shipment = ensure_shipment_access(session, principal, shipment_id)
     if shipment.status != ShipmentStatus.CREATED.value:
         raise _error(409, "label_not_ready", "出单成功后才能下载面单")
     order = _order_for_shipment(session, shipment)

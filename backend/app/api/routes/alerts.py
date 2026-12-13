@@ -9,10 +9,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.auth_deps import require_operator, require_viewer
+from app.api.auth_deps import (
+    ensure_merchant,
+    ensure_shipment_access,
+    require_operator,
+    require_viewer,
+)
 from app.core.errors import error_responses
+from app.core.security import Principal
 from app.db.session import get_session
-from app.models import Alert, Shipment
+from app.models import Alert, Merchant, Shipment
 from app.schemas.tracking import AlertOut, AlertPage
 from app.tracking.alerts import MANUAL_CLOSE_PREFIX
 from app.tracking.rules import AlertType
@@ -48,27 +54,30 @@ def _alert_or_404(session: Session, alert_id: int) -> Alert:
     return alert
 
 
-def _shipment_or_404(session: Session, shipment_id: int) -> Shipment:
-    shipment = session.get(Shipment, shipment_id)
-    if shipment is None:
-        raise _error(404, "shipment_not_found", f"出单记录不存在：{shipment_id}")
-    return shipment
-
-
 @router.get(
     "",
     response_model=AlertPage,
     responses=error_responses(401, 403, 422),
-    dependencies=[Depends(require_viewer)],
     summary="List alerts",
 )
 def list_alerts(
     session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_viewer)],
     state: Annotated[AlertState | None, Query()] = None,
     alert_type: Annotated[str | None, Query()] = None,
+    shipment_id: Annotated[int | None, Query()] = None,
+    merchant_code: Annotated[str | None, Query()] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> AlertPage:
+    # An API key never gains access by omitting merchant_code; asking for another
+    # merchant is an explicit 403 (ADR 0005).
+    if principal.merchant_code is not None and merchant_code is not None:
+        ensure_merchant(principal, merchant_code)
+    effective_merchant = (
+        principal.merchant_code if principal.merchant_code is not None else merchant_code
+    )
+
     conditions = []
     if state is not None:
         conditions.append(Alert.state == state)
@@ -77,9 +86,23 @@ def list_alerts(
             conditions.append(Alert.alert_type == AlertType(alert_type).value)
         except ValueError as exc:
             raise _error(422, "invalid_alert_type", f"未知告警类型：{alert_type}") from exc
+    if shipment_id is not None:
+        conditions.append(Alert.shipment_id == shipment_id)
+    if effective_merchant is not None:
+        conditions.append(
+            Shipment.merchant_id.in_(
+                select(Merchant.id).where(Merchant.code == effective_merchant)
+            )
+        )
 
     total = (
-        session.scalar(select(func.count()).select_from(Alert).where(*conditions)) or 0
+        session.scalar(
+            select(func.count())
+            .select_from(Alert)
+            .join(Shipment, Alert.shipment_id == Shipment.id)
+            .where(*conditions)
+        )
+        or 0
     )
     rows = session.execute(
         select(Alert, Shipment)
@@ -101,15 +124,22 @@ def list_alerts(
     "/{alert_id}/resolve",
     response_model=AlertOut,
     responses=error_responses(401, 403, 404),
-    dependencies=[Depends(require_operator)],
     summary="Resolve an alert by hand",
 )
 def resolve_alert(
     alert_id: int,
     session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_operator)],
 ) -> AlertOut:
     alert = _alert_or_404(session, alert_id)
-    shipment = _shipment_or_404(session, alert.shipment_id)
+    # Another merchant's alert is hidden as alert_not_found, never a 403: a 403
+    # would confirm that the alert exists.
+    try:
+        shipment = ensure_shipment_access(session, principal, alert.shipment_id)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise _error(404, "alert_not_found", f"告警不存在：{alert_id}") from None
+        raise
     if alert.state == "open":
         alert.state = "resolved"
         alert.resolved_at = datetime.now(UTC)

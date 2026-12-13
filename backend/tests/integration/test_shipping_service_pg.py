@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import replace
 from decimal import Decimal
 from functools import partial
 
@@ -218,7 +217,7 @@ def test_same_business_key_with_different_body_conflicts(session_factory, mercha
     changed = make_request(
         merchant_id,
         order_ref="CONFLICT-1",
-        recipient=replace(RECIPIENT, name="Other Person"),
+        service="fake_pickup",
     )
 
     with pytest.raises(IdempotencyConflict) as exc:
@@ -237,6 +236,37 @@ def test_same_idempotency_key_with_different_body_conflicts(session_factory, mer
         service.create(changed)
     assert exc.value.shipment_id == first.shipment_id
     assert adapter.create_calls == 1
+
+
+def test_same_idempotency_key_after_a_price_change_replays(session_factory, merchant_id):
+    adapter = FakeAdapter()
+    service = ShippingService(session_factory, {"fake": adapter})
+    first = service.create(
+        make_request(
+            merchant_id,
+            order_ref="REPRICE-1",
+            idempotency_key="key-reprice",
+            price_eur=Decimal("12.34"),
+        )
+    )
+
+    replayed = service.create(
+        make_request(
+            merchant_id,
+            order_ref="REPRICE-1",
+            idempotency_key="key-reprice",
+            price_eur=Decimal("15.67"),
+        )
+    )
+
+    assert replayed.shipment_id == first.shipment_id
+    assert replayed.status is ShipmentStatus.CREATED
+    assert replayed.created_now is False
+    assert adapter.create_calls == 1
+    with session_factory() as session:
+        shipment = session.get(Shipment, first.shipment_id)
+        assert shipment is not None
+        assert shipment.price_eur == Decimal("12.34")
 
 
 def test_identical_resubmission_returns_the_first_outcome(session_factory, merchant_id):

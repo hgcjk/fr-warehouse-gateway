@@ -2,44 +2,32 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.auth_deps import require_viewer
+from app.api.auth_deps import ensure_shipment_access, require_viewer
 from app.core.errors import error_responses
+from app.core.security import Principal
 from app.db.session import get_session
-from app.models import Shipment, TrackingEvent
+from app.models import TrackingEvent
 from app.schemas.tracking import TrackingEventOut, TrackingOut
 
 router = APIRouter(prefix="/shipments", tags=["tracking"])
-
-
-def _shipment_or_404(session: Session, shipment_id: int) -> Shipment:
-    shipment = session.get(Shipment, shipment_id)
-    if shipment is None:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "code": "shipment_not_found",
-                "message": f"出单记录不存在：{shipment_id}",
-            },
-        )
-    return shipment
 
 
 @router.get(
     "/{shipment_id}/tracking",
     response_model=TrackingOut,
     responses=error_responses(401, 403, 404),
-    dependencies=[Depends(require_viewer)],
     summary="Get the tracking timeline of a shipment",
 )
 def get_tracking(
     shipment_id: int,
     session: Annotated[Session, Depends(get_session)],
+    principal: Annotated[Principal, Depends(require_viewer)],
 ) -> TrackingOut:
-    shipment = _shipment_or_404(session, shipment_id)
+    shipment = ensure_shipment_access(session, principal, shipment_id)
     events = session.scalars(
         select(TrackingEvent)
         .where(TrackingEvent.shipment_id == shipment_id)

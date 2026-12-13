@@ -8,9 +8,11 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Security
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.core.security import InvalidToken, Principal, Role, decode_jwt
+from app.models import Merchant, Shipment
 
 _bearer = HTTPBearer(auto_error=False)
 _api_key = APIKeyHeader(name="X-API-Key", auto_error=False)
@@ -99,3 +101,33 @@ def ensure_merchant(principal: Principal, merchant_code: str) -> None:
     """An API-key principal may only touch its own merchant."""
     if principal.merchant_code is not None and principal.merchant_code != merchant_code:
         raise _forbidden("API Key 只能操作所属商户")
+
+
+def ensure_shipment_access(
+    session: Session, principal: Principal, shipment_id: int
+) -> Shipment:
+    """Load a shipment and hide another merchant's row behind the same 404.
+
+    A 403 would confirm that the id exists and leak the existence of another
+    merchant's shipment, so an API-key principal that does not own the shipment
+    gets exactly the response of a missing id. JWT admin users (``merchant_code
+    is None``) keep access to every shipment.
+    """
+    shipment = session.get(Shipment, shipment_id)
+    if shipment is None:
+        raise _shipment_not_found(shipment_id)
+    if principal.merchant_code is not None:
+        merchant = session.get(Merchant, shipment.merchant_id)
+        if merchant is None or merchant.code != principal.merchant_code:
+            raise _shipment_not_found(shipment_id)
+    return shipment
+
+
+def _shipment_not_found(shipment_id: int) -> HTTPException:
+    return HTTPException(
+        status_code=404,
+        detail={
+            "code": "shipment_not_found",
+            "message": f"出单记录不存在：{shipment_id}",
+        },
+    )

@@ -630,6 +630,22 @@ paths:
           - type: string
           - type: 'null'
           title: Alert Type
+      - name: shipment_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Shipment Id
+      - name: merchant_code
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Merchant Code
       - name: page
         in: query
         required: false
