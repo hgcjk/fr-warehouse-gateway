@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-14
+
 ### Added
 - 运单作废原因与作废人入库：`shipments.cancel_reason`、`shipments.cancelled_by`（迁移 `8c3d2f4e9a1b`）；`ShipmentOut` 新增 `order_id`、`cancel_reason`、`cancelled_by`。
 - 前端：运单详情显示作废原因、作废人、作废时间，运单历史加“作废原因”列；运单历史直接用 `order_id` 查询，不再按订单号反查。

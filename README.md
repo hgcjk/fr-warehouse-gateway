@@ -61,6 +61,7 @@ Au premier démarrage, le conteneur API applique les migrations Alembic. Si `SEE
 - **Suivi** : client La Poste Suivi v2 (`X-Okapi-Key`), événements dédupliqués, statuts internes unifiés, interrogation par paliers (jamais vu, proche de la livraison, puis périodique) et arrêt sur statut final. Le seuil d'inactivité qui déclenche une alerte est calculé en jours ouvrés français, jours fériés compris.
 - **Alertes** : 3 règles — colis sans mise à jour depuis plus de 3 jours ouvrés, échec de livraison, retour à l'expéditeur. Une même anomalie n'a qu'une ligne, se ferme quand la condition disparaît et ne se rouvre plus après une fermeture manuelle.
 - **Opérations d'entrepôt (v1.2)** : création d'étiquettes par lot (moins cher par commande ou transporteur imposé, idempotente) et impression groupée en un seul PDF ; annulation puis réémission d'une étiquette ([ADR 0006](docs/adr/0006-cancel-and-reissue-shipments.md) : un index unique partiel garantit une seule expédition active par commande) ; correction d'une commande non expédiée ; rafraîchissement manuel du suivi (même limiteur de débit que l'interrogation planifiée) ; export CSV de rapprochement ; grille tarifaire en lecture seule ; tableau de bord.
+- **Interface (v1.3)** : refonte de la console (barre latérale à icônes, fil d'Ariane avec retour), mode sombre graphite mémorisé (suit le système par défaut), tableau de bord cliquable (répartition par statut → tiroir de détail des expéditions, y compris annulées ; par transporteur → commandes filtrées), copie du numéro de suivi en un clic, motif et auteur d'annulation enregistrés ; Element Plus importé à la demande (JS divisé par deux).
 - **Multi-marchand** : utilisateurs et clés API en base (clé affichée une seule fois, rotation immédiate), rôle `admin` pour gérer marchands et utilisateurs ; une clé API ne voit jamais les données d'un autre marchand (réponse 404, pas 403).
 - **Exploitation** : connexion JWT avec rôles `viewer` / `operator` / `admin`, clés API par marchand, journalisation JSON avec `X-Request-ID`, réinitialisation quotidienne des données de démonstration à 4 h (heure de Paris).
 
@@ -238,7 +239,6 @@ Les points ci-dessous sont ceux encore ouverts du bilan de la [semaine 2](docs/r
 
 - Les identifiants de test publics Mondial Relay (`BDTEST12`, `BDTEST13`) renvoient `STAT 95` ; la recherche de points relais ne fonctionne qu'avec le service simulé tant qu'aucun compte marchand n'est disponible.
 - Les numéros de suivi Mondial Relay ne sont pas retrouvés par le client La Poste Suivi (réponse « aucune trace ») ; il faudrait utiliser `WSI2_TracingColis`.
-- Element Plus est importé en entier (chunk séparé d'environ 1 Mo) ; un import à la demande réduirait le poids.
 
 ## English summary
 
