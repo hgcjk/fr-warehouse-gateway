@@ -46,6 +46,35 @@ function isActive(path: string): boolean {
   return route.path === path || route.path.startsWith(`${path}/`)
 }
 
+interface Crumb {
+  label: string
+  to?: string
+}
+
+const isHome = computed(() => route.name === 'home')
+
+/** Breadcrumb trail after the home icon; detail pages sit under their list page. */
+const crumbs = computed<Crumb[]>(() => {
+  const title = typeof route.meta.title === 'string' ? route.meta.title : ''
+  if (isHome.value) {
+    return [{ label: title }]
+  }
+  if (route.name === 'shipment-detail') {
+    return [{ label: '订单', to: '/orders' }, { label: title }]
+  }
+  return [{ label: title }]
+})
+
+/** Go back inside the app; with no in-app history (fresh tab, reload) go home. */
+function goBack(): void {
+  const state = window.history.state as { back?: string | null } | null
+  if (state?.back) {
+    router.back()
+  } else {
+    void router.push('/')
+  }
+}
+
 const roleText = computed(() => roleLabel(auth.user?.role))
 const username = computed(() => auth.user?.username ?? '')
 const initial = computed(() => username.value.slice(0, 1).toUpperCase() || '?')
@@ -69,7 +98,11 @@ onMounted(() => {
 <template>
   <div class="shell">
     <aside class="nav">
-      <div class="brand">
+      <router-link
+        to="/"
+        class="brand"
+        title="返回概览主页"
+      >
         <span class="brand__logo">
           <AppIcon
             name="truck"
@@ -80,7 +113,7 @@ onMounted(() => {
           <span class="brand__name">海外仓尾程网关</span>
           <span class="brand__sub">Last-mile Gateway</span>
         </span>
-      </div>
+      </router-link>
       <nav class="nav__list">
         <router-link
           v-for="item in menu"
@@ -101,9 +134,67 @@ onMounted(() => {
 
     <div class="body">
       <header class="topbar">
-        <h1 class="topbar__title">
-          {{ route.meta.title }}
-        </h1>
+        <div class="topnav">
+          <button
+            v-if="!isHome"
+            type="button"
+            class="ghost-btn"
+            title="返回上一页"
+            @click="goBack"
+          >
+            <AppIcon
+              name="arrowLeft"
+              :size="16"
+            />
+            <span class="ghost-btn__text">返回</span>
+          </button>
+          <span
+            v-if="!isHome"
+            class="topnav__divider"
+          />
+          <nav
+            class="crumbs"
+            aria-label="面包屑"
+          >
+            <el-tooltip
+              content="返回概览主页"
+              placement="bottom"
+              :disabled="isHome"
+            >
+              <router-link
+                to="/"
+                class="ghost-btn ghost-btn--icon"
+                :class="{ 'is-current': isHome }"
+                aria-label="返回概览主页"
+              >
+                <AppIcon
+                  name="home"
+                  :size="16"
+                />
+              </router-link>
+            </el-tooltip>
+            <template
+              v-for="(crumb, index) in crumbs"
+              :key="crumb.label"
+            >
+              <span class="crumbs__sep">/</span>
+              <router-link
+                v-if="crumb.to"
+                :to="crumb.to"
+                class="crumbs__link"
+              >
+                {{ crumb.label }}
+              </router-link>
+              <h1
+                v-else
+                class="crumbs__current"
+                :aria-current="index === crumbs.length - 1 ? 'page' : undefined"
+              >
+                {{ crumb.label }}
+              </h1>
+            </template>
+          </nav>
+        </div>
         <div class="topbar__right">
           <el-select
             v-if="merchant.merchants.length > 0"
@@ -186,6 +277,10 @@ onMounted(() => {
   border-right: 1px solid var(--app-border);
 }
 .brand {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -278,6 +373,82 @@ onMounted(() => {
   background: var(--app-bg-nav);
   border-bottom: 1px solid var(--app-border);
   flex-shrink: 0;
+}
+.brand:hover {
+  background: var(--app-bg-elevated);
+}
+.brand:hover .brand__logo {
+  filter: brightness(1.08);
+}
+
+/* ---------- Back button + breadcrumb ---------- */
+.topnav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.topnav__divider {
+  width: 1px;
+  height: 18px;
+  background: var(--app-border);
+}
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--app-text-secondary);
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.ghost-btn:hover {
+  color: var(--app-text-primary);
+  background: var(--app-bg-elevated);
+}
+.ghost-btn--icon {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+.ghost-btn.is-current {
+  color: var(--app-brand);
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.crumbs__sep {
+  color: var(--app-text-muted);
+  font-size: 13px;
+}
+.crumbs__link {
+  color: var(--app-text-secondary);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.crumbs__link:hover {
+  color: var(--app-text-primary);
+}
+.crumbs__current {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--app-text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .topbar__title {
   margin: 0;
@@ -376,7 +547,8 @@ onMounted(() => {
   .merchant-select {
     width: 140px;
   }
-  .user__meta {
+  .user__meta,
+  .ghost-btn__text {
     display: none;
   }
   .topbar {
