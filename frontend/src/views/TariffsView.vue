@@ -195,10 +195,9 @@ onMounted(loadTariffs)
                   {{ deliveryLabel(tariff.delivery_mode) }}
                 </el-tag>
                 <span class="chip">{{ ruleLabel(currentVersion(tariff)) }}</span>
-                <span
-                  v-if="currentVersion(tariff)"
-                  class="chip num"
-                >≤ {{ currentVersion(tariff)?.max_weight_kg }} kg</span>
+                <span class="chip num">{{
+                  currentVersion(tariff) ? `≤ ${currentVersion(tariff)?.max_weight_kg} kg` : '—'
+                }}</span>
                 <span class="chip num">{{ tariff.versions?.length ?? 0 }} 个版本</span>
                 <el-tag
                   size="small"
@@ -425,10 +424,13 @@ onMounted(loadTariffs)
   color: var(--app-text-muted);
   white-space: nowrap;
 }
+/* Fixed columns so delivery mode, rule, weight, versions and state line up across rows. */
 .tariff-row__meta {
-  display: flex;
+  display: grid;
+  grid-template-columns: 76px 92px 72px 72px 92px;
   align-items: center;
-  gap: 8px;
+  justify-items: start;
+  column-gap: 10px;
   flex-shrink: 0;
 }
 .chip {
