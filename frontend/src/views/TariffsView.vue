@@ -412,15 +412,19 @@ onMounted(loadTariffs)
 }
 .tariff-row__main {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 10px;
   min-width: 0;
+  overflow: hidden;
 }
 .tariff-row__name {
   font-weight: 600;
   white-space: nowrap;
 }
 .tariff-row__code {
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--app-text-muted);
   white-space: nowrap;
 }
