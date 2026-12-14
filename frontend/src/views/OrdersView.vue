@@ -441,7 +441,7 @@ onBeforeUnmount(() => {
         <el-select
           v-model="status"
           placeholder="出单状态"
-          style="width: 150px"
+          style="width: 120px"
           @change="onStatusChange"
         >
           <el-option
@@ -460,7 +460,7 @@ onBeforeUnmount(() => {
           v-model="carrier"
           placeholder="全部渠道"
           clearable
-          style="width: 170px"
+          style="width: 150px"
           @change="onStatusChange"
         >
           <el-option
@@ -475,7 +475,7 @@ onBeforeUnmount(() => {
           v-model="keyword"
           placeholder="订单号或收件人，回车搜索"
           clearable
-          style="width: 260px"
+          style="width: 220px"
           @keyup.enter="searchNow"
         >
           <template #prefix>
