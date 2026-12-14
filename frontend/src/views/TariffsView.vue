@@ -394,6 +394,12 @@ onMounted(loadTariffs)
 .tariff-list :deep(.el-collapse-item__header) {
   padding: 0 16px 0 18px;
 }
+/* Give every title the same width so the summary columns line up row to row. */
+.tariff-list :deep(.el-collapse-item__title) {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
 .tariff-list :deep(.el-collapse-item:last-child .el-collapse-item__header),
 .tariff-list :deep(.el-collapse-item:last-child .el-collapse-item__wrap) {
   border-bottom: none;
