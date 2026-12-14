@@ -635,7 +635,7 @@ onBeforeUnmount(() => {
         </el-table-column>
         <el-table-column
           label="操作"
-          width="140"
+          width="180"
           fixed="right"
         >
           <template #default="{ row }">
@@ -862,10 +862,16 @@ onBeforeUnmount(() => {
 .tag-link {
   text-decoration: none;
 }
+/* Two fixed slots so the primary and secondary actions line up in every row. */
 .row-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 72px auto;
   align-items: center;
-  gap: 12px;
+  column-gap: 20px;
+  padding-left: 4px;
+}
+.row-actions .el-button {
+  justify-content: flex-start;
 }
 .row-actions .el-button + .el-button {
   margin-left: 0;
