@@ -57,6 +57,13 @@ class ShipmentOut(BaseModel):
     label_url: str | None
 
 
+class ShipmentPage(BaseModel):
+    items: list[ShipmentOut]
+    total: int
+    page: int
+    page_size: int
+
+
 class ShipmentCancel(BaseModel):
     reason: str = Field(min_length=1, max_length=200)
 

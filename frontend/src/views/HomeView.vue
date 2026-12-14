@@ -6,11 +6,13 @@ import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
 import AppIcon from '@/components/AppIcon.vue'
 import CarrierBadge from '@/components/CarrierBadge.vue'
+import ShipmentStatusDrawer from '@/components/ShipmentStatusDrawer.vue'
 import type { IconName } from '@/components/icons'
 import { useMerchantStore } from '@/stores/merchant'
 import { orderStatusLabel, orderStatusTagType } from '@/utils/labels'
 
 type DashboardSummary = components['schemas']['DashboardSummary']
+type ShipmentStatus = components['schemas']['ShipmentOut']['status']
 
 interface StatCard {
   key: string
@@ -37,6 +39,8 @@ const merchant = useMerchantStore()
 const summary = ref<DashboardSummary | null>(null)
 const loading = ref(false)
 const loadError = ref('')
+const drawerVisible = ref(false)
+const drawerStatus = ref<ShipmentStatus | null>(null)
 
 let loadRun = 0
 
@@ -130,6 +134,17 @@ function formatDateTime(value: string | null | undefined): string {
   }
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
+}
+
+/** Status rows open a drawer listing those shipments (cancelled ones are history). */
+function openStatus(status: string): void {
+  drawerStatus.value = status as ShipmentStatus
+  drawerVisible.value = true
+}
+
+/** Carrier rows jump to the orders page filtered to shipped orders of that carrier. */
+function openCarrier(carrier: string): void {
+  void router.push({ name: 'orders', query: { status: 'created', carrier } })
 }
 
 function openCard(card: StatCard): void {
@@ -244,7 +259,12 @@ watch(() => merchant.currentCode, () => void loadSummary(), { immediate: true })
             <li
               v-for="row in statusRows"
               :key="row.key"
-              class="share"
+              class="share is-clickable"
+              role="button"
+              tabindex="0"
+              :title="`查看${orderStatusLabel(row.key)}的运单明细`"
+              @click="openStatus(row.key)"
+              @keyup.enter="openStatus(row.key)"
             >
               <div class="share__label">
                 <el-tag
@@ -264,6 +284,11 @@ watch(() => merchant.currentCode, () => void loadSummary(), { immediate: true })
               <div class="share__value num">
                 {{ row.count }}<span class="share__pct">{{ formatPercent(row.percent) }}</span>
               </div>
+              <AppIcon
+                name="chevronRight"
+                :size="14"
+                class="share__arrow"
+              />
             </li>
           </ul>
           <el-empty
@@ -276,8 +301,17 @@ watch(() => merchant.currentCode, () => void loadSummary(), { immediate: true })
 
       <section class="panel">
         <header class="panel__head">
-          <span>渠道分布（已出单）</span>
-          <span class="muted num">共 {{ carrierTotal }} 单</span>
+          <span>渠道分布（已出单）<span class="muted num head-count">共 {{ carrierTotal }} 单</span></span>
+          <router-link
+            :to="{ name: 'tariffs' }"
+            class="head-link"
+          >
+            查看价目表
+            <AppIcon
+              name="chevronRight"
+              :size="13"
+            />
+          </router-link>
         </header>
         <div class="panel__body">
           <ul
@@ -287,7 +321,12 @@ watch(() => merchant.currentCode, () => void loadSummary(), { immediate: true })
             <li
               v-for="row in carrierRows"
               :key="row.key"
-              class="share"
+              class="share is-clickable"
+              role="button"
+              tabindex="0"
+              title="在订单页查看该渠道的已出单订单"
+              @click="openCarrier(row.key)"
+              @keyup.enter="openCarrier(row.key)"
             >
               <div class="share__label">
                 <CarrierBadge :carrier="row.key" />
@@ -301,6 +340,11 @@ watch(() => merchant.currentCode, () => void loadSummary(), { immediate: true })
               <div class="share__value num">
                 {{ row.count }}<span class="share__pct">{{ formatPercent(row.percent) }}</span>
               </div>
+              <AppIcon
+                name="chevronRight"
+                :size="14"
+                class="share__arrow"
+              />
             </li>
           </ul>
           <el-empty
@@ -311,6 +355,11 @@ watch(() => merchant.currentCode, () => void loadSummary(), { immediate: true })
         </div>
       </section>
     </div>
+
+    <ShipmentStatusDrawer
+      v-model="drawerVisible"
+      :status="drawerStatus"
+    />
   </div>
 </template>
 
@@ -421,16 +470,57 @@ watch(() => merchant.currentCode, () => void loadSummary(), { immediate: true })
 .share-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin: 0;
-  padding: 4px 0;
+  gap: 2px;
+  padding: 0;
   list-style: none;
+}
+.share-list {
+  margin: -4px -10px;
 }
 .share {
   display: grid;
-  grid-template-columns: 150px 1fr 96px;
+  grid-template-columns: 150px 1fr 96px 14px;
   align-items: center;
   gap: 12px;
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+.share.is-clickable {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.share.is-clickable:hover,
+.share.is-clickable:focus-visible {
+  background: var(--app-bg-elevated);
+  outline: none;
+}
+.share__arrow {
+  color: var(--app-text-muted);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.share.is-clickable:hover .share__arrow,
+.share.is-clickable:focus-visible .share__arrow {
+  opacity: 1;
+  transform: none;
+}
+.head-count {
+  margin-left: 8px;
+}
+.head-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--app-text-secondary);
+  font-size: 12.5px;
+  font-weight: normal;
+  text-decoration: none;
+}
+.head-link:hover {
+  color: var(--app-brand);
 }
 .share__label {
   min-width: 0;

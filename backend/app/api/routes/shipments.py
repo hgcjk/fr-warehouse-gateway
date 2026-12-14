@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.auth_deps import (
@@ -46,7 +46,9 @@ from app.schemas.shipments import (
     ShipmentCancel,
     ShipmentCreate,
     ShipmentOut,
+    ShipmentPage,
 )
+from app.schemas.shipments import ShipmentStatus as ShipmentStatusFilter
 from app.shipping.idempotency import IdempotencyConflict, request_hash
 from app.shipping.quoting import quote_for_request, sender_address
 from app.shipping.service import ShipmentOutcome, ShipmentRequest, ShippingService
@@ -643,6 +645,64 @@ def export_shipments(
         _export_rows(session, statement, delivery_modes),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get(
+    "",
+    response_model=ShipmentPage,
+    responses=error_responses(401, 403, 422),
+    summary="List shipments",
+)
+def list_shipments(
+    session: Annotated[Session, Depends(get_session)],
+    merchant_code: Annotated[str, Query()],
+    principal: Annotated[Principal, Depends(require_viewer)],
+    status: Annotated[ShipmentStatusFilter | None, Query()] = None,
+    carrier: Annotated[str | None, Query()] = None,
+    q: Annotated[str | None, Query()] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> ShipmentPage:
+    ensure_merchant(principal, merchant_code)
+    merchant = session.scalar(select(Merchant).where(Merchant.code == merchant_code))
+    if merchant is None:
+        return ShipmentPage(items=[], total=0, page=page, page_size=page_size)
+
+    conditions = [Shipment.merchant_id == merchant.id]
+    if status is not None:
+        conditions.append(Shipment.status == status)
+    if carrier is not None:
+        conditions.append(Shipment.carrier == carrier)
+    if q:
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        conditions.append(
+            or_(
+                Shipment.order_ref.ilike(pattern, escape="\\"),
+                Shipment.tracking_number.ilike(pattern, escape="\\"),
+                Shipment.reference.ilike(pattern, escape="\\"),
+            )
+        )
+
+    total = (
+        session.scalar(
+            select(func.count()).select_from(Shipment).where(*conditions)
+        )
+        or 0
+    )
+    shipments = session.scalars(
+        select(Shipment)
+        .where(*conditions)
+        .order_by(Shipment.created_at.desc(), Shipment.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return ShipmentPage(
+        items=[_shipment_out(shipment) for shipment in shipments],
+        total=total,
+        page=page,
+        page_size=page_size,
     )
 
 

@@ -16,6 +16,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useMerchantStore } from '@/stores/merchant'
 import { downloadCsv, openBatchLabels, openLabelPdf } from '@/utils/download'
 import {
+  CARRIER_LABELS,
   ORDER_STATUS_LABELS,
   orderStatusLabel,
   orderStatusTagType,
@@ -42,6 +43,7 @@ const EXPORT_STATUS_VALUES: ExportStatus[] = [
   'unknown',
 ]
 const PAGE_SIZES = [10, 20, 50]
+const CARRIER_VALUES = Object.keys(CARRIER_LABELS)
 
 const route = useRoute()
 const router = useRouter()
@@ -50,6 +52,7 @@ const merchant = useMerchantStore()
 
 const status = ref<'' | OrderFilterStatus>('')
 const keyword = ref('')
+const carrier = ref('')
 const page = ref(1)
 const pageSize = ref(20)
 
@@ -97,6 +100,11 @@ function parseStatus(value: unknown): '' | OrderFilterStatus {
     : ''
 }
 
+function parseCarrier(value: unknown): string {
+  const text = queryText(value)
+  return CARRIER_VALUES.includes(text) ? text : ''
+}
+
 function parsePage(value: unknown): number {
   const parsed = Number(queryText(value))
   return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1
@@ -130,6 +138,9 @@ function writeQuery(): void {
   if (status.value !== '') {
     next.status = status.value
   }
+  if (carrier.value !== '') {
+    next.carrier = carrier.value
+  }
   const q = keyword.value.trim()
   if (q !== '') {
     next.q = q
@@ -144,6 +155,7 @@ function writeQuery(): void {
 
 function applyRouteQuery(): void {
   status.value = parseStatus(route.query.status)
+  carrier.value = parseCarrier(route.query.carrier)
   keyword.value = queryText(route.query.q)
   page.value = parsePage(route.query.page)
   pageSize.value = parsePageSize(route.query.page_size)
@@ -169,6 +181,7 @@ async function loadOrders(): Promise<void> {
         query: {
           merchant_code: merchantCode,
           status: status.value === '' ? null : status.value,
+          carrier: carrier.value === '' ? null : carrier.value,
           q: q === '' ? null : q,
           page: page.value,
           page_size: pageSize.value,
@@ -196,6 +209,18 @@ async function loadOrders(): Promise<void> {
       loading.value = false
     }
   }
+}
+
+const hasFilters = computed(
+  () => status.value !== '' || carrier.value !== '' || keyword.value.trim() !== '',
+)
+
+function clearFilters(): void {
+  status.value = ''
+  carrier.value = ''
+  keyword.value = ''
+  page.value = 1
+  writeQuery()
 }
 
 function onStatusChange(): void {
@@ -431,6 +456,21 @@ onBeforeUnmount(() => {
           />
         </el-select>
 
+        <el-select
+          v-model="carrier"
+          placeholder="全部渠道"
+          clearable
+          style="width: 170px"
+          @change="onStatusChange"
+        >
+          <el-option
+            v-for="item in CARRIER_VALUES"
+            :key="item"
+            :label="CARRIER_LABELS[item]"
+            :value="item"
+          />
+        </el-select>
+
         <el-input
           v-model="keyword"
           placeholder="订单号或收件人，回车搜索"
@@ -445,6 +485,18 @@ onBeforeUnmount(() => {
             />
           </template>
         </el-input>
+
+        <el-button
+          v-if="hasFilters"
+          text
+          @click="clearFilters"
+        >
+          <AppIcon
+            name="close"
+            :size="14"
+          />
+          <span class="btn-text">清除筛选</span>
+        </el-button>
 
         <div class="toolbar__spacer" />
 

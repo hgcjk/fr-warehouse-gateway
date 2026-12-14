@@ -8,6 +8,8 @@
 - 运单作废原因与作废人入库：`shipments.cancel_reason`、`shipments.cancelled_by`（迁移 `8c3d2f4e9a1b`）；`ShipmentOut` 新增 `order_id`、`cancel_reason`、`cancelled_by`。
 - 前端：运单详情显示作废原因、作废人、作废时间，运单历史加“作废原因”列；运单历史直接用 `order_id` 查询，不再按订单号反查。
 
+- 运单列表 `GET /shipments`（按商户、状态含已作废、渠道、关键字筛选，分页）；`GET /orders` 新增 `carrier` 筛选。
+- 前端概览下钻：点「运单状态分布」行打开该状态的运单明细抽屉（订单号跳订单页、跟踪号复制、面单/轨迹）；点「渠道分布」行跳订单页并按渠道 + 已出单筛选；订单页新增渠道筛选与「清除筛选」；夜间模式切换加淡入过渡。
 - 前端夜间模式：石墨灰黑色板（`src/styles/theme.css`，`html.dark` 切换并覆盖 Element Plus 变量），顶栏一键切换，记住选择，未选择时跟随系统。
 
 ### Changed

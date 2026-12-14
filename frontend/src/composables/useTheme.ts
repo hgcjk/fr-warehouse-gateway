@@ -21,6 +21,32 @@ function apply(mode: ThemeMode): void {
   document.documentElement.classList.toggle('dark', mode === 'dark')
 }
 
+const prefersReducedMotion = (): boolean =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
+let transitionTimer: ReturnType<typeof setTimeout> | undefined
+
+/**
+ * Switch themes with a short cross-fade. Browsers with the View Transitions API
+ * fade the whole page; others get a brief colour transition on every element.
+ */
+function applyWithTransition(mode: ThemeMode): void {
+  if (prefersReducedMotion()) {
+    apply(mode)
+    return
+  }
+  const doc = document as Document & { startViewTransition?: (update: () => void) => unknown }
+  if (typeof doc.startViewTransition === 'function') {
+    doc.startViewTransition(() => apply(mode))
+    return
+  }
+  const root = document.documentElement
+  root.classList.add('theme-transition')
+  apply(mode)
+  clearTimeout(transitionTimer)
+  transitionTimer = setTimeout(() => root.classList.remove('theme-transition'), 400)
+}
+
 // Module-level state so every component shares one theme.
 const mode = ref<ThemeMode>(readStored() ?? (systemPrefersDark() ? 'dark' : 'light'))
 
@@ -41,7 +67,7 @@ export function useTheme() {
 
   function setTheme(next: ThemeMode): void {
     mode.value = next
-    apply(next)
+    applyWithTransition(next)
     try {
       localStorage.setItem(STORAGE_KEY, next)
     } catch {

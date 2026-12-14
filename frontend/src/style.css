@@ -222,3 +222,21 @@ html.dark .el-loading-mask {
 html.dark .el-descriptions__label.el-descriptions__cell.is-bordered-label {
   background: var(--app-bg-elevated);
 }
+
+/* ---------- Theme switch animation ---------- */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.35s;
+  animation-timing-function: ease;
+}
+
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    color 0.3s ease,
+    fill 0.3s ease !important;
+}

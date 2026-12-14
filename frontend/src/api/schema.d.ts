@@ -157,7 +157,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List shipments */
+        get: operations["list_shipments_shipments_get"];
         put?: never;
         /** Create a shipment and its label */
         post: operations["create_shipment_shipments_post"];
@@ -1136,6 +1137,17 @@ export interface components {
             /** Label Url */
             label_url: string | null;
         };
+        /** ShipmentPage */
+        ShipmentPage: {
+            /** Items */
+            items: components["schemas"]["ShipmentOut"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
         /** ShipmentSummary */
         ShipmentSummary: {
             /** Id */
@@ -1745,6 +1757,7 @@ export interface operations {
             query: {
                 merchant_code: string;
                 status?: ("none" | "pending" | "creating" | "created" | "failed" | "unknown") | null;
+                carrier?: string | null;
                 q?: string | null;
                 page?: number;
                 page_size?: number;
@@ -1762,6 +1775,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求参数不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_shipments_shipments_get: {
+        parameters: {
+            query: {
+                merchant_code: string;
+                status?: ("pending" | "creating" | "created" | "failed" | "unknown" | "cancelled") | null;
+                carrier?: string | null;
+                q?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentPage"];
                 };
             };
             /** @description 未认证 */

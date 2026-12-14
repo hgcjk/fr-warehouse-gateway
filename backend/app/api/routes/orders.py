@@ -337,6 +337,7 @@ def list_orders(
     merchant_code: Annotated[str, Query()],
     principal: Annotated[Principal, Depends(require_viewer)],
     status: Annotated[OrderStatusFilter | None, Query()] = None,
+    carrier: Annotated[str | None, Query()] = None,
     q: Annotated[str | None, Query()] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -357,6 +358,8 @@ def list_orders(
             conditions.append(Shipment.id.is_(None))
         else:
             conditions.append(Shipment.status == status)
+    if carrier is not None:
+        conditions.append(Shipment.carrier == carrier)
     if q:
         escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         pattern = f"%{escaped}%"

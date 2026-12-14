@@ -350,6 +350,14 @@ paths:
             type: string
           - type: 'null'
           title: Status
+      - name: carrier
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Carrier
       - name: q
         in: query
         required: false
@@ -451,6 +459,94 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: 资源冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 请求参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+      - shipments
+      summary: List shipments
+      operationId: list_shipments_shipments_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: merchant_code
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Merchant Code
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - pending
+            - creating
+            - created
+            - failed
+            - unknown
+            - cancelled
+            type: string
+          - type: 'null'
+          title: Status
+      - name: carrier
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Carrier
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipmentPage'
+        '401':
+          description: 未认证
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权限
           content:
             application/json:
               schema:
@@ -2810,6 +2906,29 @@ components:
       - cancelled_by
       - label_url
       title: ShipmentOut
+    ShipmentPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ShipmentOut'
+          type: array
+          title: Items
+        total:
+          type: integer
+          title: Total
+        page:
+          type: integer
+          title: Page
+        page_size:
+          type: integer
+          title: Page Size
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - page_size
+      title: ShipmentPage
     ShipmentSummary:
       properties:
         id:
