@@ -183,7 +183,12 @@ class ShippingService:
             return make_reference(req.merchant_code, req.order_ref)
         return make_reference(req.merchant_code, f"{req.order_ref}-R{existing}")
 
-    def cancel(self, shipment_id: int, reason: str) -> ShipmentOutcome:
+    def cancel(
+        self,
+        shipment_id: int,
+        reason: str,
+        cancelled_by: str | None = None,
+    ) -> ShipmentOutcome:
         """Cancel a created/failed shipment and close its open alerts (ADR 0006).
 
         A created shipment is cancelled at the carrier first. ``CancelNotSupported``
@@ -230,6 +235,8 @@ class ShippingService:
 
             transition(shipment, ShipmentStatus.CANCELLED)
             shipment.cancelled_at = now
+            shipment.cancel_reason = reason.strip()
+            shipment.cancelled_by = cancelled_by
             if not cancel_supported:
                 shipment.last_error = CANCEL_NOT_SUPPORTED_MESSAGE
             # The shipment can never be polled again, so its open alerts are closed

@@ -36,6 +36,7 @@ class FallbackOptionOut(BaseModel):
 
 class ShipmentOut(BaseModel):
     id: int
+    order_id: int | None
     order_ref: str
     reference: str
     carrier: str
@@ -51,6 +52,8 @@ class ShipmentOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     cancelled_at: datetime | None
+    cancel_reason: str | None
+    cancelled_by: str | None
     label_url: str | None
 
 

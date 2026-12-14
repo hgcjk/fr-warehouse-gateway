@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+- 运单作废原因与作废人入库：`shipments.cancel_reason`、`shipments.cancelled_by`（迁移 `8c3d2f4e9a1b`）；`ShipmentOut` 新增 `order_id`、`cancel_reason`、`cancelled_by`。
+- 前端：运单详情显示作废原因、作废人、作废时间，运单历史加“作废原因”列；运单历史直接用 `order_id` 查询，不再按订单号反查。
+
 ### Changed
 - 前端：Element Plus 由全量注册改为按需注册（`src/plugins/element.ts`），中文语言包改用 `el-config-provider`；构建改用 Rolldown `codeSplitting` 分组，Element Plus 相关 JS 从约 970 kB（gzip 320 kB）降到 404 kB + 依赖 131 kB（gzip 共约 169 kB），去掉 `chunkSizeWarningLimit` 豁免。
 

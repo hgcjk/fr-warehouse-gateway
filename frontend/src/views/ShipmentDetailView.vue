@@ -19,7 +19,6 @@ import {
 
 type AlertOut = components['schemas']['AlertOut']
 type FallbackOptionOut = components['schemas']['FallbackOptionOut']
-type OrderOut = components['schemas']['OrderOut']
 type ShipmentOut = components['schemas']['ShipmentOut']
 type TrackingOut = components['schemas']['TrackingOut']
 
@@ -40,7 +39,6 @@ const shipmentId = computed<number | null>(() => {
 })
 
 const shipment = ref<ShipmentOut | null>(null)
-const order = ref<OrderOut | null>(null)
 const history = ref<ShipmentOut[]>([])
 const tracking = ref<TrackingOut | null>(null)
 const alerts = ref<AlertOut[]>([])
@@ -73,23 +71,25 @@ const sortedEvents = computed(() => {
   })
 })
 
-async function loadShipment(id: number, run: number): Promise<void> {
+async function loadShipment(id: number, run: number): Promise<ShipmentOut | null> {
   try {
     const { data, error } = await api.GET('/shipments/{shipment_id}', {
       params: { path: { shipment_id: id } },
     })
     if (run !== loadRun) {
-      return
+      return null
     }
     if (error) {
       loadError.value = errorMessage(error)
-      return
+      return null
     }
     shipment.value = data ?? null
+    return shipment.value
   } catch (error) {
     if (run === loadRun) {
       loadError.value = errorMessage(error)
     }
+    return null
   }
 }
 
@@ -160,50 +160,6 @@ async function loadHistory(orderId: number, run: number): Promise<void> {
   }
 }
 
-/** Resolve the numeric order id, then load every shipment of that order. */
-async function loadOrderAndHistory(
-  current: ShipmentOut,
-  run: number,
-): Promise<void> {
-  historyError.value = ''
-  const merchantCode = merchant.currentCode
-  if (merchantCode === '') {
-    historyError.value = '暂无可用商户，请刷新页面重试'
-    return
-  }
-  try {
-    const { data, error } = await api.GET('/orders', {
-      params: {
-        query: {
-          merchant_code: merchantCode,
-          q: current.order_ref,
-          page: 1,
-          page_size: 100,
-        },
-      },
-    })
-    if (run !== loadRun) {
-      return
-    }
-    if (error) {
-      historyError.value = errorMessage(error)
-      return
-    }
-    const matched =
-      (data?.items ?? []).find((item) => item.order_ref === current.order_ref) ?? null
-    order.value = matched
-    if (matched === null) {
-      historyError.value = '未找到对应订单'
-      return
-    }
-    await loadHistory(matched.id, run)
-  } catch (error) {
-    if (run === loadRun) {
-      historyError.value = errorMessage(error)
-    }
-  }
-}
-
 async function loadAll(id: number): Promise<void> {
   const run = ++loadRun
   loading.value = true
@@ -213,18 +169,17 @@ async function loadAll(id: number): Promise<void> {
   historyError.value = ''
   actionError.value = ''
   shipment.value = null
-  order.value = null
   history.value = []
   tracking.value = null
   alerts.value = []
   try {
-    await Promise.all([
+    const [loadedShipment] = await Promise.all([
       loadShipment(id, run),
       loadTracking(id, run),
       loadAlerts(id, run),
     ])
-    if (run === loadRun && shipment.value !== null) {
-      await loadOrderAndHistory(shipment.value, run)
+    if (run === loadRun && loadedShipment !== null && loadedShipment.order_id !== null) {
+      await loadHistory(loadedShipment.order_id, run)
     }
   } finally {
     if (run === loadRun) {
@@ -420,25 +375,35 @@ async function cancelShipment(): Promise<void> {
   }
 }
 
-function reissue(): void {
-  const currentOrder = order.value
-  const orderRef = currentOrder?.order_ref ?? shipment.value?.order_ref ?? ''
+/** Open the quote page for a new shipment, prefilled with the order's parcel data. */
+async function reissue(): Promise<void> {
+  const orderRef = shipment.value?.order_ref ?? ''
   if (orderRef === '') {
     return
   }
   const query: Record<string, string> = { order_ref: orderRef }
-  if (currentOrder !== null) {
-    query.weight_kg = currentOrder.weight_kg
-    query.postcode = currentOrder.postcode
-    if (currentOrder.length_cm !== null) {
-      query.length_cm = currentOrder.length_cm
+  try {
+    const { data } = await api.GET('/orders', {
+      params: {
+        query: { merchant_code: merchant.currentCode, q: orderRef, page: 1, page_size: 100 },
+      },
+    })
+    const found = (data?.items ?? []).find((item) => item.order_ref === orderRef)
+    if (found !== undefined) {
+      query.weight_kg = found.weight_kg
+      query.postcode = found.postcode
+      if (found.length_cm !== null) {
+        query.length_cm = found.length_cm
+      }
+      if (found.width_cm !== null) {
+        query.width_cm = found.width_cm
+      }
+      if (found.height_cm !== null) {
+        query.height_cm = found.height_cm
+      }
     }
-    if (currentOrder.width_cm !== null) {
-      query.width_cm = currentOrder.width_cm
-    }
-    if (currentOrder.height_cm !== null) {
-      query.height_cm = currentOrder.height_cm
-    }
+  } catch {
+    // Prefill is best effort: the quote page still opens with the order reference.
   }
   void router.push({ name: 'quotes', query })
 }
@@ -537,6 +502,25 @@ watch(
           </el-descriptions-item>
           <el-descriptions-item label="更新时间">
             {{ formatDateTime(shipment.updated_at) }}
+          </el-descriptions-item>
+          <el-descriptions-item
+            v-if="shipment.status === 'cancelled'"
+            label="作废原因"
+            :span="2"
+          >
+            {{ shipment.cancel_reason ?? '—' }}
+          </el-descriptions-item>
+          <el-descriptions-item
+            v-if="shipment.status === 'cancelled'"
+            label="作废人"
+          >
+            {{ shipment.cancelled_by ?? '—' }}
+          </el-descriptions-item>
+          <el-descriptions-item
+            v-if="shipment.status === 'cancelled'"
+            label="作废时间"
+          >
+            {{ formatDateTime(shipment.cancelled_at) }}
           </el-descriptions-item>
         </el-descriptions>
       </el-card>
@@ -654,7 +638,7 @@ watch(
         </div>
       </el-card>
 
-      <el-card>
+      <el-card v-if="shipment.order_id !== null">
         <template #header>
           <div class="card-head">
             <span>运单历史</span>
@@ -736,6 +720,15 @@ watch(
             >
               <template #default="{ row }">
                 {{ formatDateTime(row.cancelled_at) }}
+              </template>
+            </el-table-column>
+            <el-table-column
+              label="作废原因"
+              min-width="160"
+              show-overflow-tooltip
+            >
+              <template #default="{ row }">
+                {{ row.cancel_reason ?? '—' }}
               </template>
             </el-table-column>
           </el-table>

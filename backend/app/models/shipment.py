@@ -73,6 +73,8 @@ class Shipment(TimestampMixin, Base):
     last_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set once when the shipment is cancelled (ADR 0006); cancelled_at is immutable.
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_reason: Mapped[str | None] = mapped_column(String(200))
+    cancelled_by: Mapped[str | None] = mapped_column(String(64))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

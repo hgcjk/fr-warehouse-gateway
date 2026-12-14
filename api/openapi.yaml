@@ -2699,6 +2699,11 @@ components:
         id:
           type: integer
           title: Id
+        order_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Order Id
         order_ref:
           type: string
           title: Order Ref
@@ -2768,6 +2773,16 @@ components:
             format: date-time
           - type: 'null'
           title: Cancelled At
+        cancel_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cancel Reason
+        cancelled_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cancelled By
         label_url:
           anyOf:
           - type: string
@@ -2776,6 +2791,7 @@ components:
       type: object
       required:
       - id
+      - order_id
       - order_ref
       - reference
       - carrier
@@ -2790,6 +2806,8 @@ components:
       - created_at
       - updated_at
       - cancelled_at
+      - cancel_reason
+      - cancelled_by
       - label_url
       title: ShipmentOut
     ShipmentSummary:

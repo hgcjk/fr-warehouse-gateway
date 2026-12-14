@@ -298,6 +298,53 @@ def test_created_shipment_cancel_reissue_and_history(
         assert session.scalar(select(func.count()).select_from(Shipment)) == 3
 
 
+def test_cancel_stores_reason_and_operator_and_exposes_order_id(
+    client_factory, session_factory, merchant_id
+) -> None:
+    order_id = add_order(session_factory, merchant_id, "CANCEL-META-1")
+    adapter = RecordingAdapter()
+    client = client_factory({"colissimo": adapter})
+
+    created = client.post("/shipments", json=shipment_payload("CANCEL-META-1"))
+    assert created.status_code == 201, created.text
+    created_body = created.json()
+    assert created_body["order_id"] == order_id
+    assert created_body["cancel_reason"] is None
+    assert created_body["cancelled_by"] is None
+
+    shipment_id = created_body["id"]
+    before = client.get(f"/shipments/{shipment_id}")
+    assert before.status_code == 200, before.text
+    assert before.json()["order_id"] == order_id
+    assert before.json()["cancel_reason"] is None
+    assert before.json()["cancelled_by"] is None
+
+    cancelled = client.post(
+        f"/shipments/{shipment_id}/cancel",
+        json={"reason": "  地址写错  "},
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    cancelled_body = cancelled.json()
+    assert cancelled_body["order_id"] == order_id
+    assert cancelled_body["cancel_reason"] == "地址写错"
+    assert cancelled_body["cancelled_by"] == "test-operator"
+
+    detail = client.get(f"/shipments/{shipment_id}")
+    assert detail.status_code == 200, detail.text
+    detail_body = detail.json()
+    assert detail_body["order_id"] == order_id
+    assert detail_body["cancel_reason"] == "地址写错"
+    assert detail_body["cancelled_by"] == "test-operator"
+
+    history = client.get(f"/orders/{order_id}/shipments")
+    assert history.status_code == 200, history.text
+    rows = history.json()
+    assert len(rows) == 1
+    assert rows[0]["order_id"] == order_id
+    assert rows[0]["cancel_reason"] == "地址写错"
+    assert rows[0]["cancelled_by"] == "test-operator"
+
+
 def test_failed_shipment_can_be_cancelled_without_a_carrier_cancel(
     client_factory, session_factory, merchant_id
 ) -> None:

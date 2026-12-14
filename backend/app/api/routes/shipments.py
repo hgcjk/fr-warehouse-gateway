@@ -210,6 +210,7 @@ def _shipment_out(
 ) -> ShipmentOut:
     return ShipmentOut(
         id=shipment.id,
+        order_id=shipment.order_id,
         order_ref=shipment.order_ref,
         reference=shipment.reference,
         carrier=shipment.carrier,
@@ -225,6 +226,8 @@ def _shipment_out(
         created_at=shipment.created_at,
         updated_at=shipment.updated_at,
         cancelled_at=shipment.cancelled_at,
+        cancel_reason=shipment.cancel_reason,
+        cancelled_by=shipment.cancelled_by,
         label_url=(
             f"/shipments/{shipment.id}/label.pdf"
             if shipment.status == ShipmentStatus.CREATED.value
@@ -685,7 +688,7 @@ def cancel_shipment(
 ) -> ShipmentOut:
     shipment = ensure_shipment_access(session, principal, shipment_id)
     try:
-        service.cancel(shipment_id, body.reason)
+        service.cancel(shipment_id, body.reason, cancelled_by=principal.subject or None)
     except InvalidTransition as exc:
         raise _error(
             409,

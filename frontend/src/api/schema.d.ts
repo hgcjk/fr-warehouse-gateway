@@ -1088,6 +1088,8 @@ export interface components {
         ShipmentOut: {
             /** Id */
             id: number;
+            /** Order Id */
+            order_id: number | null;
             /** Order Ref */
             order_ref: string;
             /** Reference */
@@ -1127,6 +1129,10 @@ export interface components {
             updated_at: string;
             /** Cancelled At */
             cancelled_at: string | null;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled By */
+            cancelled_by: string | null;
             /** Label Url */
             label_url: string | null;
         };
