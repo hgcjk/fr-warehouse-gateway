@@ -22,35 +22,37 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        // Keep the two big vendor trees in their own chunks so the app code can
-        // be cached independently and no single chunk exceeds the warning limit.
-        manualChunks(id) {
-          if (!id.includes('node_modules')) {
-            return undefined
-          }
-          if (id.includes('element-plus')) {
-            return 'element-plus'
-          }
-          if (
-            id.includes('vue-router') ||
-            id.includes('pinia') ||
-            id.includes('/vue/') ||
-            id.includes('@vue/')
-          ) {
-            return 'vue-vendor'
-          }
-          if (id.includes('openapi-fetch')) {
-            return 'openapi-fetch'
-          }
-          return undefined
+        // Split vendor code so app chunks cache independently and no chunk
+        // exceeds the default 500 kB warning. Higher-priority groups claim
+        // their modules first; otherwise the Element Plus group would pull its
+        // whole dependency tree (Vue included) into a single chunk.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vue-vendor',
+              test: /[\\/]node_modules[\\/](vue|@vue|vue-router|pinia)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'openapi-fetch',
+              test: /[\\/]node_modules[\\/]openapi-fetch[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'element-plus-deps',
+              test: /[\\/]node_modules[\\/](lodash-es|lodash|lodash-unified|dayjs|@popperjs|@floating-ui|@ctrl|async-validator|@vueuse|memoize-one|normalize-wheel-es|@element-plus)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'element-plus',
+              test: /[\\/]node_modules[\\/]element-plus[\\/]/,
+              priority: 10,
+            },
+          ],
         },
       },
     },
-    // The full Element Plus bundle is a single ~1 MB vendor chunk (about 320 kB
-    // gzipped); the default 500 kB warning is pure noise for this known vendor
-    // chunk, while app chunks stay far below it.
-    chunkSizeWarningLimit: 1024,
   },
 })

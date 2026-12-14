@@ -1,0 +1,92 @@
+import type { App } from 'vue'
+import {
+  ElAlert,
+  ElAside,
+  ElButton,
+  ElCard,
+  ElCol,
+  ElCollapse,
+  ElCollapseItem,
+  ElConfigProvider,
+  ElContainer,
+  ElDatePicker,
+  ElDescriptions,
+  ElDescriptionsItem,
+  ElDialog,
+  ElDrawer,
+  ElEmpty,
+  ElForm,
+  ElFormItem,
+  ElHeader,
+  ElInput,
+  ElLoading,
+  ElMain,
+  ElMenu,
+  ElMenuItem,
+  ElOption,
+  ElPagination,
+  ElRadio,
+  ElRadioGroup,
+  ElRow,
+  ElSelect,
+  ElTable,
+  ElTableColumn,
+  ElTabPane,
+  ElTabs,
+  ElTag,
+  ElTimeline,
+  ElTimelineItem,
+  ElTooltip,
+  ElUpload,
+} from 'element-plus'
+
+// Register only the Element Plus components used by the app so the bundle
+// stays small. ElMessage and ElMessageBox are imported explicitly where used.
+export function installElement(app: App): void {
+  const components = [
+    ElAlert,
+    ElAside,
+    ElButton,
+    ElCard,
+    ElCol,
+    ElCollapse,
+    ElCollapseItem,
+    ElConfigProvider,
+    ElContainer,
+    ElDatePicker,
+    ElDescriptions,
+    ElDescriptionsItem,
+    ElDialog,
+    ElDrawer,
+    ElEmpty,
+    ElForm,
+    ElFormItem,
+    ElHeader,
+    ElInput,
+    ElMain,
+    ElMenu,
+    ElMenuItem,
+    ElOption,
+    ElPagination,
+    ElRadio,
+    ElRadioGroup,
+    ElRow,
+    ElSelect,
+    ElTable,
+    ElTableColumn,
+    ElTabPane,
+    ElTabs,
+    ElTag,
+    ElTimeline,
+    ElTimelineItem,
+    ElTooltip,
+    ElUpload,
+  ]
+
+  components.forEach((component) => {
+    app.use(component)
+  })
+
+  // Registers the v-loading directive and $loading global service.
+  app.use(ElLoading)
+}

@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Changed
+- 前端：Element Plus 由全量注册改为按需注册（`src/plugins/element.ts`），中文语言包改用 `el-config-provider`；构建改用 Rolldown `codeSplitting` 分组，Element Plus 相关 JS 从约 970 kB（gzip 320 kB）降到 404 kB + 依赖 131 kB（gzip 共约 169 kB），去掉 `chunkSizeWarningLimit` 豁免。
+
 ## [1.2.0] - 2026-12-14
 
 ### Added
