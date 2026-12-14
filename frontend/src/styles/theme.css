@@ -1,0 +1,151 @@
+/*
+ * Design tokens for the admin console.
+ *
+ * App code uses the --app-* tokens; Element Plus variables are mapped onto them so
+ * that tables, popovers, date pickers, dialogs and tags follow the same palette.
+ * Light is the default; `html.dark` switches to the graphite dark palette.
+ */
+
+:root {
+  --app-bg-page: #f4f6f9;
+  --app-bg-nav: #ffffff;
+  --app-bg-surface: #ffffff;
+  --app-bg-elevated: #f7f8fa;
+  --app-bg-input: #ffffff;
+  --app-border: #e4e7ec;
+  --app-border-strong: #d0d5dd;
+  --app-text-primary: #1d2330;
+  --app-text-secondary: #5b6474;
+  --app-text-muted: #98a1b0;
+  --app-brand: #2f6fe4;
+  --app-success: #12a46b;
+  --app-warning: #d48806;
+  --app-danger: #e04848;
+  --app-info: #7a8496;
+
+  --app-brand-soft: color-mix(in srgb, var(--app-brand) 10%, transparent);
+  --app-success-soft: color-mix(in srgb, var(--app-success) 12%, transparent);
+  --app-warning-soft: color-mix(in srgb, var(--app-warning) 12%, transparent);
+  --app-danger-soft: color-mix(in srgb, var(--app-danger) 10%, transparent);
+  --app-info-soft: color-mix(in srgb, var(--app-info) 12%, transparent);
+
+  --app-radius: 10px;
+  --app-radius-sm: 6px;
+  --app-gap: 16px;
+  --app-shadow: 0 1px 2px rgb(16 24 40 / 4%), 0 1px 3px rgb(16 24 40 / 6%);
+  --app-font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Consolas, 'Liberation Mono',
+    monospace;
+
+  --el-color-primary: var(--app-brand);
+  --el-border-radius-base: var(--app-radius-sm);
+}
+
+html.dark {
+  color-scheme: dark;
+
+  --app-bg-page: #121417;
+  --app-bg-nav: #171a1f;
+  --app-bg-surface: #1c2026;
+  --app-bg-elevated: #242933;
+  --app-bg-input: #16191e;
+  --app-border: #2d3340;
+  --app-border-strong: #3a4250;
+  --app-text-primary: #e6e9ef;
+  --app-text-secondary: #9aa3b2;
+  --app-text-muted: #5f6777;
+  --app-brand: #4f8ff7;
+  --app-success: #34d399;
+  --app-warning: #fbbf24;
+  --app-danger: #f87171;
+  --app-info: #9aa3b2;
+
+  --app-brand-soft: color-mix(in srgb, var(--app-brand) 14%, transparent);
+  --app-success-soft: color-mix(in srgb, var(--app-success) 13%, transparent);
+  --app-warning-soft: color-mix(in srgb, var(--app-warning) 13%, transparent);
+  --app-danger-soft: color-mix(in srgb, var(--app-danger) 14%, transparent);
+  --app-info-soft: color-mix(in srgb, var(--app-info) 12%, transparent);
+  --app-shadow: none;
+
+  /* Element Plus surfaces */
+  --el-bg-color-page: var(--app-bg-page);
+  --el-bg-color: var(--app-bg-surface);
+  --el-bg-color-overlay: var(--app-bg-elevated);
+  --el-fill-color: #20252d;
+  --el-fill-color-light: var(--app-bg-elevated);
+  --el-fill-color-lighter: #20252d;
+  --el-fill-color-extra-light: #1f232a;
+  --el-fill-color-dark: #2a303b;
+  --el-fill-color-darker: #313846;
+  --el-fill-color-blank: var(--app-bg-input);
+  --el-mask-color: rgb(12 14 17 / 80%);
+  --el-mask-color-extra-light: rgb(12 14 17 / 30%);
+
+  /* Element Plus borders */
+  --el-border-color: var(--app-border);
+  --el-border-color-light: var(--app-border);
+  --el-border-color-lighter: #262b35;
+  --el-border-color-extra-light: #22272f;
+  --el-border-color-dark: var(--app-border-strong);
+  --el-border-color-darker: #47505f;
+
+  /* Element Plus text */
+  --el-text-color-primary: var(--app-text-primary);
+  --el-text-color-regular: #c3c9d4;
+  --el-text-color-secondary: var(--app-text-secondary);
+  --el-text-color-placeholder: var(--app-text-muted);
+  --el-text-color-disabled: #4b5261;
+
+  --el-box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  --el-box-shadow-light: 0 4px 16px rgb(0 0 0 / 30%);
+  --el-box-shadow-lighter: 0 2px 8px rgb(0 0 0 / 25%);
+
+  /* Semantic colours: light-N mixes toward the surface so tags and alerts become
+     translucent tints instead of saturated blocks. */
+  --el-color-primary: var(--app-brand);
+  --el-color-primary-light-3: color-mix(in srgb, var(--app-brand) 75%, var(--app-bg-surface));
+  --el-color-primary-light-5: color-mix(in srgb, var(--app-brand) 50%, var(--app-bg-surface));
+  --el-color-primary-light-7: color-mix(in srgb, var(--app-brand) 32%, var(--app-bg-surface));
+  --el-color-primary-light-8: color-mix(in srgb, var(--app-brand) 26%, var(--app-bg-surface));
+  --el-color-primary-light-9: color-mix(in srgb, var(--app-brand) 14%, var(--app-bg-surface));
+  --el-color-primary-dark-2: color-mix(in srgb, var(--app-brand) 80%, #ffffff);
+
+  --el-color-success: var(--app-success);
+  --el-color-success-light-3: color-mix(in srgb, var(--app-success) 75%, var(--app-bg-surface));
+  --el-color-success-light-5: color-mix(in srgb, var(--app-success) 50%, var(--app-bg-surface));
+  --el-color-success-light-7: color-mix(in srgb, var(--app-success) 32%, var(--app-bg-surface));
+  --el-color-success-light-8: color-mix(in srgb, var(--app-success) 26%, var(--app-bg-surface));
+  --el-color-success-light-9: color-mix(in srgb, var(--app-success) 13%, var(--app-bg-surface));
+  --el-color-success-dark-2: color-mix(in srgb, var(--app-success) 80%, #ffffff);
+
+  --el-color-warning: var(--app-warning);
+  --el-color-warning-light-3: color-mix(in srgb, var(--app-warning) 75%, var(--app-bg-surface));
+  --el-color-warning-light-5: color-mix(in srgb, var(--app-warning) 50%, var(--app-bg-surface));
+  --el-color-warning-light-7: color-mix(in srgb, var(--app-warning) 32%, var(--app-bg-surface));
+  --el-color-warning-light-8: color-mix(in srgb, var(--app-warning) 26%, var(--app-bg-surface));
+  --el-color-warning-light-9: color-mix(in srgb, var(--app-warning) 13%, var(--app-bg-surface));
+  --el-color-warning-dark-2: color-mix(in srgb, var(--app-warning) 80%, #ffffff);
+
+  --el-color-danger: var(--app-danger);
+  --el-color-danger-light-3: color-mix(in srgb, var(--app-danger) 75%, var(--app-bg-surface));
+  --el-color-danger-light-5: color-mix(in srgb, var(--app-danger) 50%, var(--app-bg-surface));
+  --el-color-danger-light-7: color-mix(in srgb, var(--app-danger) 32%, var(--app-bg-surface));
+  --el-color-danger-light-8: color-mix(in srgb, var(--app-danger) 26%, var(--app-bg-surface));
+  --el-color-danger-light-9: color-mix(in srgb, var(--app-danger) 14%, var(--app-bg-surface));
+  --el-color-danger-dark-2: color-mix(in srgb, var(--app-danger) 80%, #ffffff);
+
+  --el-color-error: var(--el-color-danger);
+  --el-color-error-light-3: var(--el-color-danger-light-3);
+  --el-color-error-light-5: var(--el-color-danger-light-5);
+  --el-color-error-light-7: var(--el-color-danger-light-7);
+  --el-color-error-light-8: var(--el-color-danger-light-8);
+  --el-color-error-light-9: var(--el-color-danger-light-9);
+  --el-color-error-dark-2: var(--el-color-danger-dark-2);
+
+  --el-color-info: var(--app-info);
+  --el-color-info-light-3: color-mix(in srgb, var(--app-info) 75%, var(--app-bg-surface));
+  --el-color-info-light-5: color-mix(in srgb, var(--app-info) 50%, var(--app-bg-surface));
+  --el-color-info-light-7: color-mix(in srgb, var(--app-info) 30%, var(--app-bg-surface));
+  --el-color-info-light-8: color-mix(in srgb, var(--app-info) 22%, var(--app-bg-surface));
+  --el-color-info-light-9: color-mix(in srgb, var(--app-info) 12%, var(--app-bg-surface));
+  --el-color-info-dark-2: color-mix(in srgb, var(--app-info) 80%, #ffffff);
+}

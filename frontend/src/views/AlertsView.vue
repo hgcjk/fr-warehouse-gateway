@@ -4,6 +4,8 @@ import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { api, errorMessage } from '@/api/client'
+import CarrierBadge from '@/components/CarrierBadge.vue'
+import CopyButton from '@/components/CopyButton.vue'
 import type { components } from '@/api/schema'
 import { useAuthStore } from '@/stores/auth'
 import { useMerchantStore } from '@/stores/merchant'
@@ -206,9 +208,9 @@ watch(
 </script>
 
 <template>
-  <div class="alerts">
-    <el-card>
-      <div class="filters">
+  <div class="page alerts">
+    <div class="panel">
+      <div class="toolbar">
         <el-select
           v-model="state"
           placeholder="状态"
@@ -260,8 +262,6 @@ watch(
       <el-table
         v-loading="loading"
         :data="alerts"
-        border
-        stripe
         class="alerts-table"
       >
         <el-table-column
@@ -278,28 +278,42 @@ watch(
           </template>
         </el-table-column>
         <el-table-column
-          prop="order_ref"
           label="订单号"
-          min-width="150"
-        />
+          min-width="140"
+        >
+          <template #default="{ row }">
+            <span class="mono">{{ row.order_ref }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
-          prop="carrier"
           label="渠道"
-          width="130"
-        />
+          width="150"
+        >
+          <template #default="{ row }">
+            <CarrierBadge :carrier="row.carrier" />
+          </template>
+        </el-table-column>
         <el-table-column
           label="跟踪号"
           min-width="160"
         >
           <template #default="{ row }">
-            <router-link
+            <span
               v-if="row.tracking_number"
-              :to="{ name: 'shipment-detail', params: { id: row.shipment_id } }"
-              class="detail-link"
+              class="tracking"
             >
-              {{ row.tracking_number }}
-            </router-link>
-            <span v-else>—</span>
+              <router-link
+                :to="{ name: 'shipment-detail', params: { id: row.shipment_id } }"
+                class="text-link mono"
+              >
+                {{ row.tracking_number }}
+              </router-link>
+              <CopyButton :text="row.tracking_number" />
+            </span>
+            <span
+              v-else
+              class="placeholder"
+            >—</span>
           </template>
         </el-table-column>
         <el-table-column
@@ -310,18 +324,18 @@ watch(
         />
         <el-table-column
           label="打开时间"
-          width="180"
+          width="164"
         >
           <template #default="{ row }">
-            {{ formatDateTime(row.opened_at) }}
+            <span class="num">{{ formatDateTime(row.opened_at) }}</span>
           </template>
         </el-table-column>
         <el-table-column
           label="解决时间"
-          width="180"
+          width="164"
         >
           <template #default="{ row }">
-            {{ formatDateTime(row.resolved_at) }}
+            <span class="num placeholder">{{ formatDateTime(row.resolved_at) }}</span>
           </template>
         </el-table-column>
         <el-table-column
@@ -341,7 +355,10 @@ watch(
             >
               标记已解决
             </el-button>
-            <span v-else>—</span>
+            <span
+              v-else
+              class="placeholder"
+            >—</span>
           </template>
         </el-table-column>
         <template #empty>
@@ -349,7 +366,7 @@ watch(
         </template>
       </el-table>
 
-      <div class="pagination">
+      <div class="pagination-bar">
         <el-pagination
           :current-page="page"
           :page-size="pageSize"
@@ -360,33 +377,24 @@ watch(
           @size-change="onPageSizeChange"
         />
       </div>
-    </el-card>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.filters {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
 .load-error {
-  margin-top: 12px;
+  margin: 0 16px 12px;
+  width: auto;
 }
 .alerts-table {
-  margin-top: 16px;
+  border-top: 1px solid var(--app-border);
 }
-.detail-link {
-  color: var(--el-color-primary);
-  text-decoration: none;
+.tracking {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
-.detail-link:hover {
-  text-decoration: underline;
-}
-.pagination {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
+.placeholder {
+  color: var(--app-text-muted);
 }
 </style>

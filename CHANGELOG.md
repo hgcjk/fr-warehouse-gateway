@@ -8,7 +8,10 @@
 - 运单作废原因与作废人入库：`shipments.cancel_reason`、`shipments.cancelled_by`（迁移 `8c3d2f4e9a1b`）；`ShipmentOut` 新增 `order_id`、`cancel_reason`、`cancelled_by`。
 - 前端：运单详情显示作废原因、作废人、作废时间，运单历史加“作废原因”列；运单历史直接用 `order_id` 查询，不再按订单号反查。
 
+- 前端夜间模式：石墨灰黑色板（`src/styles/theme.css`，`html.dark` 切换并覆盖 Element Plus 变量），顶栏一键切换，记住选择，未选择时跟随系统。
+
 ### Changed
+- 前端界面改版：侧栏图标与胶囊选中态、顶栏状态点与用户下拉；各页去掉外层大卡片改为独立区块；概览 KPI 状态色与占比条；比价改为左参数右结果（窄屏为紧凑参数条）；订单表等宽数字、跟踪号一键复制、渠道徽章、悬浮批量操作条；价目表行摘要与紧凑费率表；异常看板统一风格。
 - 前端：Element Plus 由全量注册改为按需注册（`src/plugins/element.ts`），中文语言包改用 `el-config-provider`；构建改用 Rolldown `codeSplitting` 分组，Element Plus 相关 JS 从约 970 kB（gzip 320 kB）降到 404 kB + 依赖 131 kB（gzip 共约 169 kB），去掉 `chunkSizeWarningLimit` 豁免。
 
 ## [1.2.0] - 2026-12-14

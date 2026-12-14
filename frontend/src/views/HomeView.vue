@@ -4,8 +4,11 @@ import { useRouter, type RouteLocationRaw } from 'vue-router'
 
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import AppIcon from '@/components/AppIcon.vue'
+import CarrierBadge from '@/components/CarrierBadge.vue'
+import type { IconName } from '@/components/icons'
 import { useMerchantStore } from '@/stores/merchant'
-import { carrierLabel, orderStatusLabel, orderStatusTagType } from '@/utils/labels'
+import { orderStatusLabel, orderStatusTagType } from '@/utils/labels'
 
 type DashboardSummary = components['schemas']['DashboardSummary']
 
@@ -15,6 +18,17 @@ interface StatCard {
   hint: string
   value: number
   to: RouteLocationRaw
+  icon: IconName
+  /** Colour family of the card. */
+  tone: 'brand' | 'success' | 'danger' | 'warning'
+  /** Problem metrics are highlighted when above zero. */
+  problem: boolean
+}
+
+interface ShareRow {
+  key: string
+  count: number
+  percent: number
 }
 
 const router = useRouter()
@@ -35,6 +49,9 @@ const cards = computed<StatCard[]>(() => {
       hint: '还没有运单的订单',
       value: data?.pending_orders ?? 0,
       to: { name: 'orders', query: { status: 'none' } },
+      icon: 'package',
+      tone: 'brand',
+      problem: false,
     },
     {
       key: 'shipped',
@@ -42,6 +59,9 @@ const cards = computed<StatCard[]>(() => {
       hint: '今天成功出单的运单',
       value: data?.shipped_today ?? 0,
       to: { name: 'orders', query: { status: 'created' } },
+      icon: 'truck',
+      tone: 'success',
+      problem: false,
     },
     {
       key: 'failed',
@@ -49,13 +69,19 @@ const cards = computed<StatCard[]>(() => {
       hint: '需要人工处理',
       value: data?.failed_shipments ?? 0,
       to: { name: 'orders', query: { status: 'failed' } },
+      icon: 'xCircle',
+      tone: 'danger',
+      problem: true,
     },
     {
       key: 'unknown',
-      label: '待核实（unknown）运单',
-      hint: '渠道结果不明确',
+      label: '待核实运单',
+      hint: '渠道结果不明确（unknown）',
       value: data?.unknown_shipments ?? 0,
       to: { name: 'orders', query: { status: 'unknown' } },
+      icon: 'help',
+      tone: 'warning',
+      problem: true,
     },
     {
       key: 'alerts',
@@ -63,12 +89,39 @@ const cards = computed<StatCard[]>(() => {
       hint: '异常看板中的 open 告警',
       value: data?.open_alerts ?? 0,
       to: { name: 'alerts', query: { state: 'open' } },
+      icon: 'bell',
+      tone: 'danger',
+      problem: true,
     },
   ]
 })
 
-const statusRows = computed(() => summary.value?.by_status ?? [])
-const carrierRows = computed(() => summary.value?.by_carrier ?? [])
+function withShare(rows: { key: string; count: number }[]): ShareRow[] {
+  const total = rows.reduce((sum, row) => sum + row.count, 0)
+  return [...rows]
+    .sort((a, b) => b.count - a.count)
+    .map((row) => ({ ...row, percent: total > 0 ? (row.count / total) * 100 : 0 }))
+}
+
+const statusRows = computed(() =>
+  withShare((summary.value?.by_status ?? []).map((row) => ({ key: row.status, count: row.count }))),
+)
+const carrierRows = computed(() =>
+  withShare((summary.value?.by_carrier ?? []).map((row) => ({ key: row.carrier, count: row.count }))),
+)
+const statusTotal = computed(() => statusRows.value.reduce((sum, row) => sum + row.count, 0))
+const carrierTotal = computed(() => carrierRows.value.reduce((sum, row) => sum + row.count, 0))
+
+function formatPercent(value: number): string {
+  return value >= 10 || value === 0 ? `${Math.round(value)}%` : `${value.toFixed(1)}%`
+}
+
+function cardState(card: StatCard): string {
+  if (card.value === 0) {
+    return 'is-zero'
+  }
+  return card.problem ? 'is-alarm' : ''
+}
 const generatedAt = computed(() => formatDateTime(summary.value?.generated_at))
 
 function formatDateTime(value: string | null | undefined): string {
@@ -122,151 +175,142 @@ watch(() => merchant.currentCode, () => void loadSummary(), { immediate: true })
 <template>
   <div
     v-loading="loading"
-    class="home"
+    class="page home"
   >
-    <el-card>
-      <template #header>
-        <div class="head">
-          <div class="head-title">
-            运营概览
-            <span class="muted">商户 {{ merchant.currentCode }}</span>
-          </div>
-          <div class="head-right">
-            <span class="muted">数据生成时间：{{ generatedAt }}</span>
-            <el-button
-              type="primary"
-              plain
-              :loading="loading"
-              @click="loadSummary"
-            >
-              刷新
-            </el-button>
-          </div>
-        </div>
-      </template>
-
-      <el-alert
-        v-if="loadError"
-        :title="loadError"
-        type="error"
-        :closable="false"
-        show-icon
-        class="load-error"
-      />
-
-      <div class="stat-grid">
-        <el-card
-          v-for="card in cards"
-          :key="card.key"
-          shadow="hover"
-          class="stat-card"
-          :class="`stat-${card.key}`"
-          role="button"
-          tabindex="0"
-          @click="openCard(card)"
-          @keyup.enter="openCard(card)"
+    <div class="page-head">
+      <h2 class="page-head__title">
+        运营概览
+        <span class="muted">商户 {{ merchant.currentCode }}</span>
+      </h2>
+      <div class="page-head__actions">
+        <span class="muted num">数据生成于 {{ generatedAt }}</span>
+        <el-button
+          :loading="loading"
+          @click="loadSummary"
         >
-          <div class="stat-label">
-            {{ card.label }}
-          </div>
-          <div class="stat-value">
-            {{ card.value }}
-          </div>
-          <div class="stat-hint">
-            {{ card.hint }}
-          </div>
-        </el-card>
+          刷新
+        </el-button>
       </div>
+    </div>
 
-      <el-row
-        :gutter="16"
-        class="distributions"
+    <el-alert
+      v-if="loadError"
+      :title="loadError"
+      type="error"
+      :closable="false"
+      show-icon
+    />
+
+    <div class="stat-grid">
+      <div
+        v-for="card in cards"
+        :key="card.key"
+        class="panel stat"
+        :class="[`tone-${card.tone}`, cardState(card)]"
+        role="button"
+        tabindex="0"
+        @click="openCard(card)"
+        @keyup.enter="openCard(card)"
       >
-        <el-col
-          :xs="24"
-          :lg="12"
-        >
-          <el-card
-            shadow="never"
-            class="dist-card"
+        <div class="stat__top">
+          <span class="stat__label">{{ card.label }}</span>
+          <span class="stat__icon">
+            <AppIcon
+              :name="card.icon"
+              :size="18"
+            />
+          </span>
+        </div>
+        <div class="stat__value num">
+          {{ card.value }}
+        </div>
+        <div class="stat__hint">
+          {{ card.hint }}
+        </div>
+      </div>
+    </div>
+
+    <div class="dist-grid">
+      <section class="panel">
+        <header class="panel__head">
+          <span>运单状态分布</span>
+          <span class="muted num">共 {{ statusTotal }} 单</span>
+        </header>
+        <div class="panel__body">
+          <ul
+            v-if="statusRows.length > 0"
+            class="share-list"
           >
-            <template #header>
-              <span>运单状态分布</span>
-            </template>
-            <el-table
-              :data="statusRows"
-              size="small"
-              border
+            <li
+              v-for="row in statusRows"
+              :key="row.key"
+              class="share"
             >
-              <el-table-column
-                label="状态"
-                min-width="120"
-              >
-                <template #default="{ row }">
-                  <el-tag
-                    :type="orderStatusTagType(row.status)"
-                    size="small"
-                  >
-                    {{ orderStatusLabel(row.status) }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column
-                prop="count"
-                label="数量"
-                width="100"
-                align="right"
-              />
-              <template #empty>
-                <el-empty
-                  description="暂无运单"
-                  :image-size="60"
+              <div class="share__label">
+                <el-tag
+                  :type="orderStatusTagType(row.key)"
+                  size="small"
+                >
+                  {{ orderStatusLabel(row.key) }}
+                </el-tag>
+              </div>
+              <div class="share__bar">
+                <span
+                  class="share__fill"
+                  :class="`fill-${orderStatusTagType(row.key)}`"
+                  :style="{ width: `${row.percent}%` }"
                 />
-              </template>
-            </el-table>
-          </el-card>
-        </el-col>
-        <el-col
-          :xs="24"
-          :lg="12"
-        >
-          <el-card
-            shadow="never"
-            class="dist-card"
+              </div>
+              <div class="share__value num">
+                {{ row.count }}<span class="share__pct">{{ formatPercent(row.percent) }}</span>
+              </div>
+            </li>
+          </ul>
+          <el-empty
+            v-else
+            description="暂无运单"
+            :image-size="60"
+          />
+        </div>
+      </section>
+
+      <section class="panel">
+        <header class="panel__head">
+          <span>渠道分布（已出单）</span>
+          <span class="muted num">共 {{ carrierTotal }} 单</span>
+        </header>
+        <div class="panel__body">
+          <ul
+            v-if="carrierRows.length > 0"
+            class="share-list"
           >
-            <template #header>
-              <span>渠道分布（已出单）</span>
-            </template>
-            <el-table
-              :data="carrierRows"
-              size="small"
-              border
+            <li
+              v-for="row in carrierRows"
+              :key="row.key"
+              class="share"
             >
-              <el-table-column
-                label="渠道"
-                min-width="180"
-              >
-                <template #default="{ row }">
-                  {{ carrierLabel(row.carrier) }}
-                </template>
-              </el-table-column>
-              <el-table-column
-                prop="count"
-                label="数量"
-                width="100"
-                align="right"
-              />
-              <template #empty>
-                <el-empty
-                  description="暂无已出单运单"
-                  :image-size="60"
+              <div class="share__label">
+                <CarrierBadge :carrier="row.key" />
+              </div>
+              <div class="share__bar">
+                <span
+                  class="share__fill fill-primary"
+                  :style="{ width: `${row.percent}%` }"
                 />
-              </template>
-            </el-table>
-          </el-card>
-        </el-col>
-      </el-row>
-    </el-card>
+              </div>
+              <div class="share__value num">
+                {{ row.count }}<span class="share__pct">{{ formatPercent(row.percent) }}</span>
+              </div>
+            </li>
+          </ul>
+          <el-empty
+            v-else
+            description="暂无已出单运单"
+            :image-size="60"
+          />
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -274,77 +318,160 @@ watch(() => merchant.currentCode, () => void loadSummary(), { immediate: true })
 .home {
   min-height: 200px;
 }
-.head {
+
+/* ---------- KPI cards ---------- */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--app-gap);
+}
+.stat {
+  --tone: var(--app-brand);
+  --tone-soft: var(--app-brand-soft);
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px 14px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.stat::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--tone);
+  opacity: 0.85;
+}
+.stat:hover,
+.stat:focus-visible {
+  border-color: color-mix(in srgb, var(--tone) 45%, var(--app-border));
+  outline: none;
+}
+.tone-success {
+  --tone: var(--app-success);
+  --tone-soft: var(--app-success-soft);
+}
+.tone-danger {
+  --tone: var(--app-danger);
+  --tone-soft: var(--app-danger-soft);
+}
+.tone-warning {
+  --tone: var(--app-warning);
+  --tone-soft: var(--app-warning-soft);
+}
+.stat__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 8px;
 }
-.head-title {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-size: 16px;
+.stat__label {
+  color: var(--app-text-secondary);
+  font-size: 13px;
+}
+.stat__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--tone);
+  background: var(--tone-soft);
+}
+.stat__value {
+  margin: 8px 0 2px;
+  font-size: 30px;
   font-weight: 600;
+  line-height: 1.15;
+  color: var(--app-text-primary);
 }
-.head-right {
+.stat__hint {
+  color: var(--app-text-muted);
+  font-size: 12px;
+}
+/* Zero values are neutral: no colour strip, grey number and icon. */
+.stat.is-zero {
+  --tone: var(--app-text-muted);
+  --tone-soft: var(--app-info-soft);
+}
+.stat.is-zero::before {
+  opacity: 0.25;
+}
+.stat.is-zero .stat__value {
+  color: var(--app-text-muted);
+}
+/* Problem metrics above zero draw attention. */
+.stat.is-alarm {
+  border-color: color-mix(in srgb, var(--tone) 40%, var(--app-border));
+  background: color-mix(in srgb, var(--tone) 5%, var(--app-bg-surface));
+}
+.stat.is-alarm .stat__value {
+  color: var(--tone);
+}
+
+/* ---------- Distributions ---------- */
+.dist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: var(--app-gap);
+}
+.share-list {
   display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.share {
+  display: grid;
+  grid-template-columns: 150px 1fr 96px;
   align-items: center;
   gap: 12px;
 }
-.muted {
-  color: var(--el-text-color-secondary);
+.share__label {
+  min-width: 0;
+}
+.share__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--app-bg-elevated);
+  overflow: hidden;
+}
+.share__fill {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: 999px;
+  background: var(--app-brand);
+  transition: width 0.4s ease;
+}
+.fill-success {
+  background: var(--app-success);
+}
+.fill-warning {
+  background: var(--app-warning);
+}
+.fill-danger {
+  background: var(--app-danger);
+}
+.fill-info {
+  background: var(--app-text-muted);
+}
+.share__value {
+  text-align: right;
+  font-size: 14px;
+  font-weight: 600;
+}
+.share__pct {
+  display: inline-block;
+  min-width: 44px;
+  margin-left: 6px;
+  color: var(--app-text-muted);
   font-size: 12px;
   font-weight: normal;
-}
-.load-error {
-  margin-bottom: 16px;
-}
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
-}
-.stat-card {
-  cursor: pointer;
-}
-.stat-card :deep(.el-card__body) {
-  padding: 16px;
-}
-.stat-label {
-  color: var(--el-text-color-regular);
-  font-size: 13px;
-}
-.stat-value {
-  margin: 6px 0 2px;
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-.stat-hint {
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-}
-.stat-pending .stat-value {
-  color: var(--el-color-primary);
-}
-.stat-shipped .stat-value {
-  color: var(--el-color-success);
-}
-.stat-failed .stat-value {
-  color: var(--el-color-danger);
-}
-.stat-unknown .stat-value {
-  color: var(--el-color-warning);
-}
-.stat-alerts .stat-value {
-  color: var(--el-color-info);
-}
-.distributions {
-  margin-top: 16px;
-}
-.dist-card {
-  margin-bottom: 16px;
 }
 </style>

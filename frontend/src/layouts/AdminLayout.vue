@@ -2,39 +2,63 @@
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import AppIcon from '@/components/AppIcon.vue'
+import type { IconName } from '@/components/icons'
 import HealthBadge from '@/components/HealthBadge.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useMerchantStore } from '@/stores/merchant'
 import { roleLabel } from '@/utils/labels'
+
+interface NavItem {
+  path: string
+  label: string
+  icon: IconName
+}
 
 const auth = useAuthStore()
 const merchant = useMerchantStore()
 const route = useRoute()
 const router = useRouter()
 
-const menu = computed(() => {
-  const items = [
-    { path: '/', label: '概览' },
-    { path: '/quotes', label: '比价' },
-    { path: '/orders', label: '订单' },
-    { path: '/tariffs', label: '价目表' },
-    { path: '/alerts', label: '异常看板' },
+const menu = computed<NavItem[]>(() => {
+  const items: NavItem[] = [
+    { path: '/', label: '概览', icon: 'dashboard' },
+    { path: '/quotes', label: '比价', icon: 'scale' },
+    { path: '/orders', label: '订单', icon: 'package' },
+    { path: '/tariffs', label: '价目表', icon: 'receipt' },
+    { path: '/alerts', label: '异常看板', icon: 'alert' },
   ]
   if (auth.isAdmin) {
-    items.push({ path: '/admin', label: '管理' })
+    items.push({ path: '/admin', label: '管理', icon: 'shield' })
   }
   return items
 })
 
+/** Shipment detail pages belong to the orders section. */
+function isActive(path: string): boolean {
+  if (path === '/') {
+    return route.path === '/'
+  }
+  if (path === '/orders' && route.name === 'shipment-detail') {
+    return true
+  }
+  return route.path === path || route.path.startsWith(`${path}/`)
+}
+
 const roleText = computed(() => roleLabel(auth.user?.role))
+const username = computed(() => auth.user?.username ?? '')
+const initial = computed(() => username.value.slice(0, 1).toUpperCase() || '?')
 
 function onMerchantChange(code: string) {
   merchant.setMerchant(code)
 }
 
-function logout() {
-  auth.logout()
-  router.push({ name: 'login' })
+function onUserCommand(command: string) {
+  if (command === 'logout') {
+    auth.logout()
+    void router.push({ name: 'login' })
+  }
 }
 
 onMounted(() => {
@@ -43,35 +67,47 @@ onMounted(() => {
 </script>
 
 <template>
-  <el-container class="layout">
-    <el-aside
-      width="200px"
-      class="aside"
-    >
+  <div class="shell">
+    <aside class="nav">
       <div class="brand">
-        海外仓尾程网关
+        <span class="brand__logo">
+          <AppIcon
+            name="truck"
+            :size="18"
+          />
+        </span>
+        <span class="brand__text">
+          <span class="brand__name">海外仓尾程网关</span>
+          <span class="brand__sub">Last-mile Gateway</span>
+        </span>
       </div>
-      <el-menu
-        :default-active="route.path"
-        router
-      >
-        <el-menu-item
+      <nav class="nav__list">
+        <router-link
           v-for="item in menu"
           :key="item.path"
-          :index="item.path"
+          :to="item.path"
+          class="nav__item"
+          :class="{ 'is-active': isActive(item.path) }"
+          :title="item.label"
         >
-          {{ item.label }}
-        </el-menu-item>
-      </el-menu>
-    </el-aside>
-    <el-container>
-      <el-header class="header">
-        <span class="title">{{ route.meta.title }}</span>
-        <div class="right">
+          <AppIcon
+            :name="item.icon"
+            :size="18"
+          />
+          <span class="nav__label">{{ item.label }}</span>
+        </router-link>
+      </nav>
+    </aside>
+
+    <div class="body">
+      <header class="topbar">
+        <h1 class="topbar__title">
+          {{ route.meta.title }}
+        </h1>
+        <div class="topbar__right">
           <el-select
             v-if="merchant.merchants.length > 0"
             :model-value="merchant.currentCode"
-            size="small"
             class="merchant-select"
             placeholder="选择商户"
             @change="onMerchantChange"
@@ -84,64 +120,270 @@ onMounted(() => {
             />
           </el-select>
           <HealthBadge />
-          <el-tag
-            :type="auth.canOperate ? 'warning' : 'info'"
-            effect="plain"
+          <ThemeToggle />
+          <el-dropdown
+            trigger="click"
+            placement="bottom-end"
+            @command="onUserCommand"
           >
-            {{ roleText }}
-          </el-tag>
-          <span>{{ auth.user?.username }}</span>
-          <el-button
-            link
-            type="primary"
-            @click="logout"
-          >
-            退出
-          </el-button>
+            <button
+              type="button"
+              class="user"
+            >
+              <span class="user__avatar">{{ initial }}</span>
+              <span class="user__meta">
+                <span class="user__name">{{ username }}</span>
+                <span class="user__role">{{ roleText }}</span>
+              </span>
+              <AppIcon
+                name="chevronDown"
+                :size="14"
+              />
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item disabled>
+                  {{ username }} · {{ roleText }}
+                </el-dropdown-item>
+                <el-dropdown-item
+                  command="logout"
+                  divided
+                >
+                  <span class="logout-item">
+                    <AppIcon
+                      name="logout"
+                      :size="15"
+                    />
+                    退出登录
+                  </span>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
-      </el-header>
-      <el-main>
+      </header>
+      <main class="content">
         <RouterView />
-      </el-main>
-    </el-container>
-  </el-container>
+      </main>
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.layout {
+.shell {
+  display: flex;
   height: 100%;
+  background: var(--app-bg-page);
 }
-.aside {
-  background: var(--el-bg-color);
-  border-right: 1px solid var(--el-border-color-light);
-}
-.aside .el-menu {
-  border-right: none;
+
+/* ---------- Sidebar ---------- */
+.nav {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 216px;
+  background: var(--app-bg-nav);
+  border-right: 1px solid var(--app-border);
 }
 .brand {
-  height: 60px;
-  line-height: 60px;
-  padding: 0 20px;
-  font-weight: 600;
-  border-bottom: 1px solid var(--el-border-color-light);
-}
-.header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  background: var(--el-bg-color);
-  border-bottom: 1px solid var(--el-border-color-light);
+  gap: 10px;
+  height: 60px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--app-border);
 }
-.title {
-  font-size: 16px;
+.brand__logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--app-brand), color-mix(in srgb, var(--app-brand) 60%, #7c3aed));
+  flex-shrink: 0;
+}
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.brand__name {
+  font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
 }
-.right {
+.brand__sub {
+  font-size: 11px;
+  color: var(--app-text-muted);
+  letter-spacing: 0.02em;
+}
+.nav__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 12px;
+}
+.nav__item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--app-text-secondary);
+  font-size: 14px;
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.nav__item:hover {
+  color: var(--app-text-primary);
+  background: var(--app-bg-elevated);
+}
+.nav__item.is-active {
+  color: var(--app-brand);
+  background: var(--app-brand-soft);
+  font-weight: 500;
+}
+.nav__item.is-active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--app-brand);
+}
+
+/* ---------- Main column ---------- */
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 60px;
+  padding: 0 20px 0 24px;
+  background: var(--app-bg-nav);
+  border-bottom: 1px solid var(--app-border);
+  flex-shrink: 0;
+}
+.topbar__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 .merchant-select {
-  width: 190px;
+  width: 200px;
+}
+.user {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-bg-surface);
+  color: var(--app-text-secondary);
+  cursor: pointer;
+}
+.user:hover {
+  border-color: var(--app-border-strong);
+}
+.user__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--app-brand);
+  background: var(--app-brand-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+.user__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+.user__name {
+  color: var(--app-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.user__role {
+  font-size: 11px;
+  color: var(--app-text-muted);
+}
+.logout-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.content {
+  flex: 1;
+  overflow: auto;
+  padding: 20px 24px 28px;
+}
+
+/* ---------- Narrow viewports ---------- */
+@media (width <= 1100px) {
+  .nav {
+    width: 64px;
+  }
+  .brand {
+    justify-content: center;
+    padding: 0;
+  }
+  .brand__text,
+  .nav__label {
+    display: none;
+  }
+  .nav__list {
+    padding: 14px 10px;
+  }
+  .nav__item {
+    justify-content: center;
+    padding: 0;
+  }
+  .nav__item.is-active::before {
+    left: -10px;
+  }
+}
+
+@media (width <= 760px) {
+  .merchant-select {
+    width: 140px;
+  }
+  .user__meta {
+    display: none;
+  }
+  .topbar {
+    padding: 0 12px 0 16px;
+  }
+  .content {
+    padding: 16px;
+  }
 }
 </style>

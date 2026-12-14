@@ -3,8 +3,8 @@ import { onMounted, ref } from 'vue'
 
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import CarrierBadge from '@/components/CarrierBadge.vue'
 import {
-  carrierLabel,
   DELIVERY_MODE_LABELS,
   type DeliveryMode,
 } from '@/utils/labels'
@@ -46,7 +46,52 @@ function formatEur(value: string | null | undefined): string {
 }
 
 function validRange(version: TariffVersionOut): string {
-  return `${version.valid_from} 至 ${version.valid_to ?? '至今'}`
+  return version.valid_to ? `${version.valid_from} 至 ${version.valid_to}` : `${version.valid_from} 起`
+}
+
+/** Today's date in local time as YYYY-MM-DD, for comparing with tariff dates. */
+function todayIso(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+type VersionState = 'active' | 'upcoming' | 'expired'
+
+function versionState(version: TariffVersionOut): VersionState {
+  const today = todayIso()
+  if (version.valid_from > today) {
+    return 'upcoming'
+  }
+  if (version.valid_to !== null && version.valid_to < today) {
+    return 'expired'
+  }
+  return 'active'
+}
+
+const VERSION_STATE_LABELS: Record<VersionState, string> = {
+  active: '生效中',
+  upcoming: '待生效',
+  expired: '已过期',
+}
+
+const VERSION_STATE_TAGS: Record<VersionState, 'success' | 'warning' | 'info'> = {
+  active: 'success',
+  upcoming: 'warning',
+  expired: 'info',
+}
+
+function currentVersion(tariff: TariffOut): TariffVersionOut | null {
+  const versions = tariff.versions ?? []
+  return versions.find((version) => versionState(version) === 'active') ?? null
+}
+
+function ruleLabel(version: TariffVersionOut | null): string {
+  if (version === null) {
+    return '—'
+  }
+  return version.weight_rule.type === 'bands' ? '重量分档' : '首重 + 续重'
 }
 
 function zoneRows(version: TariffVersionOut): ZoneRow[] {
@@ -102,235 +147,236 @@ onMounted(loadTariffs)
 <template>
   <div
     v-loading="loading"
-    class="tariffs"
+    class="page tariffs"
   >
-    <el-card>
-      <template #header>
-        <div class="head">
-          <span>价目表</span>
-          <el-button
-            plain
-            :loading="loading"
-            @click="loadTariffs"
-          >
-            刷新
-          </el-button>
-        </div>
-      </template>
+    <div class="page-head">
+      <h2 class="page-head__title">
+        价目表
+        <span class="muted">{{ tariffs.length }} 个服务 · 币种 EUR · 只读</span>
+      </h2>
+      <el-button
+        :loading="loading"
+        @click="loadTariffs"
+      >
+        刷新
+      </el-button>
+    </div>
 
-      <el-alert
-        v-if="loadError"
-        :title="loadError"
-        type="error"
-        :closable="false"
-        show-icon
-      />
+    <el-alert
+      v-if="loadError"
+      :title="loadError"
+      type="error"
+      :closable="false"
+      show-icon
+    />
 
-      <el-collapse v-else-if="tariffs.length > 0">
+    <div
+      v-else-if="tariffs.length > 0"
+      class="panel"
+    >
+      <el-collapse class="tariff-list">
         <el-collapse-item
           v-for="(tariff, tariffIndex) in tariffs"
           :key="`${tariff.carrier}/${tariff.service}`"
           :name="String(tariffIndex)"
         >
           <template #title>
-            <div class="tariff-title">
-              <span class="tariff-name">{{ carrierLabel(tariff.carrier) }} · {{ tariff.name }}</span>
-              <span class="muted">{{ tariff.service }}</span>
-              <el-tag
-                size="small"
-                :type="tariff.delivery_mode === 'pickup' ? 'warning' : 'success'"
-                effect="plain"
-              >
-                {{ deliveryLabel(tariff.delivery_mode) }}
-              </el-tag>
-              <span class="muted">{{ tariff.versions?.length ?? 0 }} 个版本</span>
+            <div class="tariff-row">
+              <div class="tariff-row__main">
+                <CarrierBadge :carrier="tariff.carrier" />
+                <span class="tariff-row__name">{{ tariff.name }}</span>
+                <span class="mono tariff-row__code">{{ tariff.service }}</span>
+              </div>
+              <div class="tariff-row__meta">
+                <el-tag
+                  size="small"
+                  :type="tariff.delivery_mode === 'pickup' ? 'warning' : 'success'"
+                >
+                  {{ deliveryLabel(tariff.delivery_mode) }}
+                </el-tag>
+                <span class="chip">{{ ruleLabel(currentVersion(tariff)) }}</span>
+                <span
+                  v-if="currentVersion(tariff)"
+                  class="chip num"
+                >≤ {{ currentVersion(tariff)?.max_weight_kg }} kg</span>
+                <span class="chip num">{{ tariff.versions?.length ?? 0 }} 个版本</span>
+                <el-tag
+                  size="small"
+                  :type="currentVersion(tariff) ? 'success' : 'info'"
+                >
+                  {{ currentVersion(tariff) ? '生效中' : '无生效版本' }}
+                </el-tag>
+              </div>
             </div>
           </template>
 
-          <div class="source-line">
-            价格来源：{{ tariff.source }}
-          </div>
-
-          <div
-            v-for="version in tariff.versions ?? []"
-            :key="`${tariff.service}-${version.valid_from}`"
-            class="version"
-          >
-            <div class="version-head">
-              <el-tag
-                type="primary"
-                effect="plain"
-              >
-                生效 {{ validRange(version) }}
-              </el-tag>
+          <div class="tariff-body">
+            <div class="source-line">
+              价格来源：{{ tariff.source }}
             </div>
 
-            <el-descriptions
-              :column="4"
-              size="small"
-              border
-              class="meta"
+            <div
+              v-for="version in tariff.versions ?? []"
+              :key="`${tariff.service}-${version.valid_from}`"
+              class="version"
             >
-              <el-descriptions-item label="最低收费">
-                {{ formatEur(version.minimum_charge) }}
-              </el-descriptions-item>
-              <el-descriptions-item label="最大重量">
-                {{ version.max_weight_kg }} kg
-              </el-descriptions-item>
-              <el-descriptions-item label="最大长度">
-                {{ version.max_length_cm ? `${version.max_length_cm} cm` : '不限' }}
-              </el-descriptions-item>
-              <el-descriptions-item label="体积除数">
-                {{ version.volumetric_divisor ?? '—' }}
-              </el-descriptions-item>
-            </el-descriptions>
-
-            <el-row :gutter="16">
-              <el-col
-                :xs="24"
-                :lg="12"
-              >
-                <h4 class="section-title">
-                  分区价表
-                </h4>
-                <el-table
-                  :data="zoneRows(version)"
+              <div class="version-head">
+                <el-tag
                   size="small"
-                  border
+                  :type="VERSION_STATE_TAGS[versionState(version)]"
                 >
-                  <el-table-column
-                    label="分区"
-                    min-width="110"
-                  >
-                    <template #default="{ row }">
-                      {{ zoneLabel(row.zone) }}
-                    </template>
-                  </el-table-column>
-                  <el-table-column
-                    label="基础价"
-                    width="120"
-                    align="right"
-                  >
-                    <template #default="{ row }">
-                      {{ formatEur(row.price) }}
-                    </template>
-                  </el-table-column>
-                  <el-table-column
-                    label="时效（天）"
-                    width="110"
-                    align="center"
-                  >
-                    <template #default="{ row }">
-                      {{ row.days ?? '—' }}
-                    </template>
-                  </el-table-column>
-                </el-table>
-              </el-col>
+                  {{ VERSION_STATE_LABELS[versionState(version)] }}
+                </el-tag>
+                <span class="num version-range">{{ validRange(version) }}</span>
+                <span class="kv">最低收费 <b class="num">{{ formatEur(version.minimum_charge) }}</b></span>
+                <span class="kv">最大重量 <b class="num">{{ version.max_weight_kg }} kg</b></span>
+                <span class="kv">最大长度 <b class="num">{{ version.max_length_cm ? `${version.max_length_cm} cm` : '不限' }}</b></span>
+                <span class="kv">体积除数 <b class="num">{{ version.volumetric_divisor ?? '—' }}</b></span>
+              </div>
 
-              <el-col
-                :xs="24"
-                :lg="12"
-              >
-                <h4 class="section-title">
-                  重量档
-                </h4>
-                <el-table
-                  v-if="version.weight_rule.type === 'bands'"
-                  :data="version.weight_rule.bands ?? []"
-                  size="small"
-                  border
-                >
-                  <el-table-column
-                    label="最大重量"
-                    min-width="120"
-                  >
-                    <template #default="{ row }">
-                      {{ row.max_kg }} kg
-                    </template>
-                  </el-table-column>
-                  <el-table-column
-                    label="价格"
-                    width="120"
-                    align="right"
-                  >
-                    <template #default="{ row }">
-                      {{ formatEur(row.price) }}
-                    </template>
-                  </el-table-column>
-                </el-table>
-                <el-descriptions
-                  v-else
-                  :column="2"
-                  size="small"
-                  border
-                >
-                  <el-descriptions-item label="首重">
-                    {{ version.weight_rule.first_kg ?? '—' }} kg
-                  </el-descriptions-item>
-                  <el-descriptions-item label="首重价格">
-                    {{ formatEur(version.weight_rule.first_price) }}
-                  </el-descriptions-item>
-                  <el-descriptions-item label="续重步长">
-                    {{ version.weight_rule.step_kg ?? '—' }} kg
-                  </el-descriptions-item>
-                  <el-descriptions-item label="续重价格">
-                    {{ formatEur(version.weight_rule.step_price) }}
-                  </el-descriptions-item>
-                </el-descriptions>
-              </el-col>
-            </el-row>
+              <div class="version-grid">
+                <div class="mini">
+                  <h4 class="mini__title">
+                    分区价表
+                  </h4>
+                  <table class="rate-table">
+                    <thead>
+                      <tr>
+                        <th>分区</th>
+                        <th class="r">
+                          基础价
+                        </th>
+                        <th class="r">
+                          时效（天）
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="row in zoneRows(version)"
+                        :key="row.zone"
+                      >
+                        <td>{{ zoneLabel(row.zone) }}</td>
+                        <td class="r num">
+                          {{ formatEur(row.price) }}
+                        </td>
+                        <td class="r num">
+                          {{ row.days ?? '—' }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
 
-            <h4 class="section-title">
-              附加费
-            </h4>
-            <el-table
-              v-if="surchargesOf(version).length > 0"
-              :data="surchargesOf(version)"
-              size="small"
-              border
-            >
-              <el-table-column
-                prop="code"
-                label="代码"
-                width="140"
-              />
-              <el-table-column
-                prop="label"
-                label="名称"
-                min-width="140"
-              />
-              <el-table-column
-                label="金额"
-                width="110"
-                align="right"
-              >
-                <template #default="{ row }">
-                  {{ surchargeValue(row) }}
-                </template>
-              </el-table-column>
-              <el-table-column
-                label="适用分区"
-                min-width="120"
-              >
-                <template #default="{ row }">
-                  {{ surchargeZones(row) }}
-                </template>
-              </el-table-column>
-            </el-table>
-            <el-empty
-              v-else
-              description="无附加费"
-              :image-size="60"
-            />
+                <div class="mini">
+                  <h4 class="mini__title">
+                    {{ version.weight_rule.type === 'bands' ? '重量档' : '首重 / 续重' }}
+                  </h4>
+                  <table
+                    v-if="version.weight_rule.type === 'bands'"
+                    class="rate-table"
+                  >
+                    <thead>
+                      <tr>
+                        <th>重量上限</th>
+                        <th class="r">
+                          价格
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="band in version.weight_rule.bands ?? []"
+                        :key="band.max_kg"
+                      >
+                        <td class="num">
+                          ≤ {{ band.max_kg }} kg
+                        </td>
+                        <td class="r num">
+                          {{ formatEur(band.price) }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <table
+                    v-else
+                    class="rate-table"
+                  >
+                    <tbody>
+                      <tr>
+                        <td>首重</td>
+                        <td class="r num">
+                          {{ version.weight_rule.first_kg ?? '—' }} kg
+                        </td>
+                        <td class="r num">
+                          {{ formatEur(version.weight_rule.first_price) }}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>续重（每档）</td>
+                        <td class="r num">
+                          {{ version.weight_rule.step_kg ?? '—' }} kg
+                        </td>
+                        <td class="r num">
+                          {{ formatEur(version.weight_rule.step_price) }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="mini">
+                  <h4 class="mini__title">
+                    附加费
+                  </h4>
+                  <table
+                    v-if="surchargesOf(version).length > 0"
+                    class="rate-table"
+                  >
+                    <thead>
+                      <tr>
+                        <th>名称</th>
+                        <th class="r">
+                          金额
+                        </th>
+                        <th>适用分区</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="item in surchargesOf(version)"
+                        :key="item.code"
+                      >
+                        <td :title="item.code">
+                          {{ item.label }}
+                        </td>
+                        <td class="r num">
+                          {{ surchargeValue(item) }}
+                        </td>
+                        <td>{{ surchargeZones(item) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p
+                    v-else
+                    class="none"
+                  >
+                    无附加费
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </el-collapse-item>
       </el-collapse>
+    </div>
 
-      <el-empty
-        v-else
-        description="暂无价目表"
-      />
-    </el-card>
+    <div
+      v-else
+      class="panel"
+    >
+      <el-empty description="暂无价目表" />
+    </div>
   </div>
 </template>
 
@@ -338,44 +384,158 @@ onMounted(loadTariffs)
 .tariffs {
   min-height: 200px;
 }
-.head {
+.tariff-list {
+  --el-collapse-header-height: 56px;
+  --el-collapse-header-bg-color: transparent;
+  --el-collapse-content-bg-color: transparent;
+  --el-collapse-border-color: var(--app-border);
+  border-top: none;
+  border-bottom: none;
+}
+.tariff-list :deep(.el-collapse-item__header) {
+  padding: 0 16px 0 18px;
+}
+.tariff-list :deep(.el-collapse-item:last-child .el-collapse-item__header),
+.tariff-list :deep(.el-collapse-item:last-child .el-collapse-item__wrap) {
+  border-bottom: none;
+}
+.tariff-list :deep(.el-collapse-item__content) {
+  padding-bottom: 0;
+}
+.tariff-row {
   display: flex;
+  flex: 1;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
+  min-width: 0;
+  padding-right: 12px;
 }
-.tariff-title {
+.tariff-row__main {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
-  text-align: left;
+  min-width: 0;
 }
-.tariff-name {
+.tariff-row__name {
   font-weight: 600;
+  white-space: nowrap;
+}
+.tariff-row__code {
+  color: var(--app-text-muted);
+  white-space: nowrap;
+}
+.tariff-row__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--app-bg-elevated);
+  color: var(--app-text-secondary);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.tariff-body {
+  padding: 0 18px 16px;
+  background: color-mix(in srgb, var(--app-bg-elevated) 35%, var(--app-bg-surface));
+  border-top: 1px solid var(--app-border);
 }
 .source-line {
-  margin-bottom: 12px;
-  color: var(--el-text-color-secondary);
+  padding-top: 12px;
+  color: var(--app-text-muted);
   font-size: 12px;
 }
 .version {
-  padding: 12px 0;
-  border-top: 1px dashed var(--el-border-color-light);
+  padding-top: 14px;
+}
+.version + .version {
+  margin-top: 14px;
+  border-top: 1px dashed var(--app-border);
 }
 .version-head {
-  margin-bottom: 10px;
-}
-.meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
+  font-size: 12.5px;
 }
-.section-title {
-  margin: 12px 0 8px;
-  font-size: 13px;
-  font-weight: 600;
+.version-range {
+  color: var(--app-text-primary);
+  font-weight: 500;
 }
-.muted {
-  color: var(--el-text-color-secondary);
+.kv {
+  color: var(--app-text-muted);
+}
+.kv b {
+  margin-left: 4px;
+  color: var(--app-text-primary);
+  font-weight: 500;
+}
+.version-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.mini {
+  padding: 10px 12px 6px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-bg-surface);
+  min-width: 0;
+}
+.mini__title {
+  margin: 0 0 6px;
+  color: var(--app-text-secondary);
   font-size: 12px;
+  font-weight: 500;
+}
+.rate-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.rate-table th {
+  padding: 4px 0;
+  color: var(--app-text-muted);
+  font-weight: normal;
+  text-align: left;
+  border-bottom: 1px solid var(--app-border);
+}
+.rate-table td {
+  padding: 5px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--app-border) 55%, transparent);
+}
+.rate-table tr:last-child td {
+  border-bottom: none;
+}
+.rate-table .r {
+  text-align: right;
+  padding-left: 8px;
+}
+.none {
+  margin: 6px 0 8px;
+  color: var(--app-text-muted);
+  font-size: 12.5px;
+}
+
+@media (width <= 1000px) {
+  .tariff-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 8px 12px 8px 0;
+  }
+  .tariff-list {
+    --el-collapse-header-height: auto;
+  }
 }
 </style>

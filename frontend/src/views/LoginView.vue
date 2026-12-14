@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
@@ -35,6 +36,7 @@ async function submit() {
 
 <template>
   <div class="page">
+    <ThemeToggle class="login-theme" />
     <el-card
       class="card"
       shadow="hover"
@@ -109,6 +111,11 @@ async function submit() {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+.login-theme {
+  position: absolute;
+  top: 16px;
+  right: 16px;
 }
 .card {
   width: 380px;

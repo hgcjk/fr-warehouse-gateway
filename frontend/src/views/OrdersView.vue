@@ -5,7 +5,10 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { api, errorMessage } from '@/api/client'
 import type { components } from '@/api/schema'
+import AppIcon from '@/components/AppIcon.vue'
 import BatchShipDialog from '@/components/BatchShipDialog.vue'
+import CarrierBadge from '@/components/CarrierBadge.vue'
+import CopyButton from '@/components/CopyButton.vue'
 import EditOrderDialog from '@/components/EditOrderDialog.vue'
 import ImportOrdersButton from '@/components/ImportOrdersButton.vue'
 import TrackingDrawer from '@/components/TrackingDrawer.vue'
@@ -243,11 +246,6 @@ function orderStatus(order: OrderOut): OrderStatus {
   return order.shipment?.status ?? 'none'
 }
 
-function channelText(order: OrderOut): string {
-  const shipment = order.shipment
-  return shipment ? `${shipment.carrier} / ${shipment.service}` : '—'
-}
-
 function trackingText(order: OrderOut): string {
   return order.shipment?.tracking_number ?? '—'
 }
@@ -412,9 +410,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="orders">
-    <el-card>
-      <div class="filters">
+  <div class="page orders">
+    <div class="panel">
+      <div class="toolbar">
         <el-select
           v-model="status"
           placeholder="出单状态"
@@ -435,45 +433,29 @@ onBeforeUnmount(() => {
 
         <el-input
           v-model="keyword"
-          placeholder="订单号或收件人"
+          placeholder="订单号或收件人，回车搜索"
           clearable
           style="width: 260px"
           @keyup.enter="searchNow"
-        />
-
-        <div class="spacer" />
-
-        <el-button
-          plain
-          @click="openExportDialog"
         >
-          导出对账 CSV
+          <template #prefix>
+            <AppIcon
+              name="search"
+              :size="15"
+            />
+          </template>
+        </el-input>
+
+        <div class="toolbar__spacer" />
+
+        <el-button @click="openExportDialog">
+          <AppIcon
+            name="download"
+            :size="15"
+          />
+          <span class="btn-text">导出对账 CSV</span>
         </el-button>
         <ImportOrdersButton @imported="loadOrders" />
-      </div>
-
-      <div
-        v-if="selectedOrders.length > 0"
-        class="selection-bar"
-      >
-        <span class="selected-count">已选 {{ selectedOrders.length }} 单</span>
-        <el-button
-          v-if="allSelectedUnshipped && auth.canOperate"
-          type="primary"
-          size="small"
-          @click="openBatchDialog"
-        >
-          批量出单
-        </el-button>
-        <el-button
-          v-if="allSelectedCreated"
-          type="success"
-          size="small"
-          plain
-          @click="mergePrint"
-        >
-          合并打印面单
-        </el-button>
       </div>
 
       <el-alert
@@ -489,8 +471,6 @@ onBeforeUnmount(() => {
         ref="tableRef"
         v-loading="loading"
         :data="orders"
-        border
-        stripe
         class="orders-table"
         @selection-change="onSelectionChange"
       >
@@ -499,10 +479,13 @@ onBeforeUnmount(() => {
           width="44"
         />
         <el-table-column
-          prop="order_ref"
           label="订单号"
-          min-width="150"
-        />
+          min-width="140"
+        >
+          <template #default="{ row }">
+            <span class="mono">{{ row.order_ref }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           prop="recipient_name"
           label="收件人"
@@ -510,27 +493,30 @@ onBeforeUnmount(() => {
         />
         <el-table-column
           label="邮编 / 城市"
-          min-width="130"
+          min-width="140"
         >
           <template #default="{ row }">
-            {{ row.postcode }} {{ row.city }}
+            <span class="num">{{ row.postcode }}</span> {{ row.city }}
           </template>
         </el-table-column>
         <el-table-column
-          prop="weight_kg"
           label="重量 kg"
-          width="100"
+          width="90"
           align="right"
-        />
+        >
+          <template #default="{ row }">
+            <span class="num">{{ row.weight_kg }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           label="出单状态"
-          width="110"
+          width="104"
         >
           <template #default="{ row }">
             <router-link
               v-if="row.shipment"
               :to="{ name: 'shipment-detail', params: { id: row.shipment.id } }"
-              class="detail-link"
+              class="tag-link"
             >
               <el-tag
                 :type="orderStatusTagType(orderStatus(row))"
@@ -550,103 +536,124 @@ onBeforeUnmount(() => {
         </el-table-column>
         <el-table-column
           label="渠道 / 服务"
-          min-width="160"
+          min-width="200"
         >
           <template #default="{ row }">
-            {{ channelText(row) }}
+            <CarrierBadge
+              v-if="row.shipment"
+              :carrier="row.shipment.carrier"
+              :service="row.shipment.service"
+            />
+            <span
+              v-else
+              class="placeholder"
+            >—</span>
           </template>
         </el-table-column>
         <el-table-column
           label="跟踪号"
-          min-width="150"
+          min-width="190"
         >
           <template #default="{ row }">
-            <router-link
+            <span
               v-if="row.shipment?.tracking_number"
-              :to="{ name: 'shipment-detail', params: { id: row.shipment.id } }"
-              class="detail-link"
+              class="tracking"
             >
-              {{ trackingText(row) }}
-            </router-link>
-            <span v-else>—</span>
+              <router-link
+                :to="{ name: 'shipment-detail', params: { id: row.shipment.id } }"
+                class="text-link mono"
+              >
+                {{ trackingText(row) }}
+              </router-link>
+              <CopyButton :text="row.shipment.tracking_number" />
+            </span>
+            <span
+              v-else
+              class="placeholder"
+            >—</span>
           </template>
         </el-table-column>
         <el-table-column
           label="创建时间"
-          width="180"
+          width="164"
         >
           <template #default="{ row }">
-            {{ formatDateTime(row.created_at) }}
+            <span class="num placeholder">{{ formatDateTime(row.created_at) }}</span>
           </template>
         </el-table-column>
         <el-table-column
           label="操作"
-          width="210"
+          width="140"
           fixed="right"
         >
           <template #default="{ row }">
-            <template v-if="!row.shipment">
-              <template v-if="auth.canOperate">
+            <div class="row-actions">
+              <template v-if="!row.shipment">
+                <template v-if="auth.canOperate">
+                  <el-button
+                    link
+                    type="primary"
+                    @click="startShipment(row)"
+                  >
+                    比价出单
+                  </el-button>
+                  <el-button
+                    link
+                    @click="openEdit(row)"
+                  >
+                    编辑
+                  </el-button>
+                </template>
+                <span
+                  v-else
+                  class="placeholder"
+                >—</span>
+              </template>
+              <template v-else-if="isCreated(row)">
                 <el-button
                   link
                   type="primary"
-                  @click="startShipment(row)"
+                  @click="openLabel(row)"
                 >
-                  比价出单
+                  面单
                 </el-button>
                 <el-button
                   link
-                  type="primary"
+                  @click="openTracking(row)"
+                >
+                  轨迹
+                </el-button>
+              </template>
+              <template v-else-if="orderStatus(row) === 'failed'">
+                <el-button
+                  link
+                  type="danger"
+                  @click="openShipment(row)"
+                >
+                  处理
+                </el-button>
+                <el-button
+                  v-if="auth.canOperate"
+                  link
                   @click="openEdit(row)"
                 >
                   编辑
                 </el-button>
               </template>
-              <span v-else>—</span>
-            </template>
-            <template v-else-if="isCreated(row)">
-              <el-button
-                link
-                type="primary"
-                @click="openLabel(row)"
-              >
-                面单
-              </el-button>
-              <el-button
-                link
-                type="primary"
-                @click="openTracking(row)"
-              >
-                轨迹
-              </el-button>
-            </template>
-            <template v-else-if="orderStatus(row) === 'failed'">
-              <el-button
-                link
-                type="danger"
-                @click="openShipment(row)"
-              >
-                处理
-              </el-button>
-              <el-button
-                v-if="auth.canOperate"
-                link
-                type="primary"
-                @click="openEdit(row)"
-              >
-                编辑
-              </el-button>
-            </template>
-            <template v-else-if="orderStatus(row) === 'unknown'">
-              <el-button
-                link
-                type="warning"
-                @click="openShipment(row)"
-              >
-                核实
-              </el-button>
-            </template>
-            <span v-else>—</span>
+              <template v-else-if="orderStatus(row) === 'unknown'">
+                <el-button
+                  link
+                  type="warning"
+                  @click="openShipment(row)"
+                >
+                  核实
+                </el-button>
+              </template>
+              <span
+                v-else
+                class="placeholder"
+              >—</span>
+            </div>
           </template>
         </el-table-column>
         <template #empty>
@@ -654,7 +661,7 @@ onBeforeUnmount(() => {
         </template>
       </el-table>
 
-      <div class="pagination">
+      <div class="pagination-bar">
         <el-pagination
           :current-page="page"
           :page-size="pageSize"
@@ -665,7 +672,46 @@ onBeforeUnmount(() => {
           @size-change="onPageSizeChange"
         />
       </div>
-    </el-card>
+    </div>
+
+    <transition name="bulk">
+      <div
+        v-if="selectedOrders.length > 0"
+        class="bulk-bar"
+        role="toolbar"
+        aria-label="批量操作"
+      >
+        <span class="bulk-bar__count">已选 <b class="num">{{ selectedOrders.length }}</b> 单</span>
+        <span
+          v-if="!allSelectedUnshipped && !allSelectedCreated"
+          class="bulk-bar__hint"
+        >批量出单需全部为未出单，合并打印需全部为已出单</span>
+        <el-button
+          v-if="allSelectedUnshipped && auth.canOperate"
+          type="primary"
+          @click="openBatchDialog"
+        >
+          批量出单
+        </el-button>
+        <el-button
+          v-if="allSelectedCreated"
+          type="primary"
+          @click="mergePrint"
+        >
+          <AppIcon
+            name="printer"
+            :size="15"
+          />
+          <span class="btn-text">合并打印面单</span>
+        </el-button>
+        <el-button
+          text
+          @click="tableRef?.clearSelection()"
+        >
+          取消选择
+        </el-button>
+      </div>
+    </transition>
 
     <TrackingDrawer
       v-model="trackingVisible"
@@ -738,49 +784,85 @@ onBeforeUnmount(() => {
   </div>
 </template>
 
+
 <style scoped>
-.filters {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.spacer {
-  flex: 1;
-}
-.selection-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 8px 12px;
-  background: var(--el-fill-color-light);
-  border-radius: 4px;
-}
-.selected-count {
-  color: var(--el-text-color-regular);
-  font-size: 13px;
-}
-.muted {
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
+.orders {
+  padding-bottom: 72px;
 }
 .load-error {
-  margin-top: 12px;
+  margin: 0 16px 12px;
+  width: auto;
 }
 .orders-table {
-  margin-top: 16px;
+  border-top: 1px solid var(--app-border);
 }
-.detail-link {
-  color: var(--el-color-primary);
+.btn-text {
+  margin-left: 6px;
+}
+.tracking {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.placeholder {
+  color: var(--app-text-muted);
+}
+.tag-link {
   text-decoration: none;
 }
-.detail-link:hover {
-  text-decoration: underline;
-}
-.pagination {
+.row-actions {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
+  align-items: center;
+  gap: 12px;
+}
+.row-actions .el-button + .el-button {
+  margin-left: 0;
+}
+.muted {
+  color: var(--app-text-secondary);
+  font-size: 12px;
+}
+
+/* Floating bulk-action bar shown while rows are selected. */
+.bulk-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 20px;
+  transform: translateX(-50%);
+  border: 1px solid var(--app-border-strong);
+  border-radius: 999px;
+  background: var(--app-bg-elevated);
+  box-shadow: 0 12px 32px rgb(16 24 40 / 18%);
+  white-space: nowrap;
+}
+.bulk-bar__count {
+  color: var(--app-text-secondary);
+  font-size: 13px;
+}
+.bulk-bar__count b {
+  color: var(--app-text-primary);
+}
+.bulk-bar__hint {
+  color: var(--app-text-muted);
+  font-size: 12px;
+}
+.bulk-bar .el-button + .el-button {
+  margin-left: 0;
+}
+.bulk-enter-active,
+.bulk-leave-active {
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+.bulk-enter-from,
+.bulk-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 12px);
 }
 </style>

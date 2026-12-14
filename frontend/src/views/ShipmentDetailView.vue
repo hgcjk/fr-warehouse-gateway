@@ -178,7 +178,7 @@ async function loadAll(id: number): Promise<void> {
       loadTracking(id, run),
       loadAlerts(id, run),
     ])
-    if (run === loadRun && loadedShipment !== null && loadedShipment.order_id !== null) {
+    if (run === loadRun && loadedShipment !== null && typeof loadedShipment.order_id === 'number') {
       await loadHistory(loadedShipment.order_id, run)
     }
   } finally {
@@ -638,7 +638,7 @@ watch(
         </div>
       </el-card>
 
-      <el-card v-if="shipment.order_id !== null">
+      <el-card v-if="typeof shipment.order_id === 'number'">
         <template #header>
           <div class="card-head">
             <span>运单历史</span>
